@@ -302,7 +302,7 @@ export function App() {
                 <div className="empty-state">
                   <p>{hiddenByFilter
                     ? (hasQuery ? '該当するお客様は来店中ではありません' : '来店中のお客様はいません')
-                    : '該当するお客様がいません'}</p>
+                    : hasQuery ? '該当するお客様がいません' : 'お客様がいません'}</p>
                   {hiddenByFilter ? (
                     <button className="secondary-button" type="button" onClick={() => {
                       setVisitingOnly(false);

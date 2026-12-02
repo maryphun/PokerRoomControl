@@ -34,7 +34,7 @@ function demoDays(now: string) {
 
 function demoCustomers(now: string) {
   const days = demoDays(now);
-  let ledger: CustomerLedger = { ...createCustomerLedger(days[0].at(0)), customers: [] };
+  let ledger: CustomerLedger = createCustomerLedger(days[0].at(0));
   const names = new Set<string>();
 
   for (const [index, { day, at, isToday }] of days.entries()) {
@@ -99,8 +99,8 @@ export const demoMode = import.meta.env.DEV && new URLSearchParams(window.locati
 export const activeCustomerStorageName = demoMode ? `${customerStorageName}.demo` : customerStorageName;
 export const activeSalesStorageName = demoMode ? `${salesStorageName}.demo` : salesStorageName;
 export const activeCustomerRepository = demoMode
-  ? createBrowserLedger(activeCustomerStorageName, demoCustomers, applyCustomerCommand, true)
+  ? createBrowserLedger(activeCustomerStorageName, demoCustomers, applyCustomerCommand, { persistInitial: true })
   : customerRepository;
 export const activeSalesRepository = demoMode
-  ? createBrowserLedger(activeSalesStorageName, demoSales, applySalesCommand, true)
+  ? createBrowserLedger(activeSalesStorageName, demoSales, applySalesCommand, { persistInitial: true })
   : salesRepository;

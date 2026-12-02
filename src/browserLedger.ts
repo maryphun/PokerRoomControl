@@ -7,7 +7,7 @@ export function createBrowserLedger<Ledger, Command>(
   storageName: string,
   initial: (now: string) => Ledger,
   apply: (ledger: Ledger, command: Command, now: string) => Ledger,
-  persistInitial = false,
+  { persistInitial = false, migrate }: { persistInitial?: boolean; migrate?: (stored: Ledger) => Ledger } = {},
 ): LedgerRepository<Ledger, Command> {
   const storeName = 'ledger';
   const recordKey = 'shop';
@@ -38,7 +38,7 @@ export function createBrowserLedger<Ledger, Command>(
     const connection = await openDatabase();
     const writing = command !== undefined;
     return new Promise<Ledger>((resolve, reject) => {
-      const transaction = connection.transaction(storeName, writing || persistInitial ? 'readwrite' : 'readonly');
+      const transaction = connection.transaction(storeName, writing || persistInitial || migrate ? 'readwrite' : 'readonly');
       const store = transaction.objectStore(storeName);
       const request = store.get(recordKey);
       let result: Ledger;
@@ -48,9 +48,10 @@ export function createBrowserLedger<Ledger, Command>(
         const stored: Ledger | undefined = request.result;
         const now = new Date().toISOString();
         try {
-          const ledger = stored ?? initial(now);
+          const ledger = stored === undefined ? initial(now) : (migrate?.(stored) ?? stored);
           result = writing ? apply(ledger, command, now) : ledger;
-          if (writing || (persistInitial && stored === undefined)) store.put(result, recordKey);
+          const changedOnRead = stored === undefined ? persistInitial : ledger !== stored;
+          if (writing || changedOnRead) store.put(result, recordKey);
         } catch (error) {
           reject(error);
           transaction.abort();

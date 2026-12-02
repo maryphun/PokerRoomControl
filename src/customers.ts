@@ -31,16 +31,24 @@ export function balanceAfterChipChange(balance: number, direction: ChipDirection
   return Number.isSafeInteger(next) && next >= 0 ? next : null;
 }
 
-export const sampleCustomers: Customer[] = [
-  { id: 0, nickname: 'たろう', balance: 12500, visiting: true },
-  { id: 1, nickname: 'みどり', balance: 8000, visiting: false },
-  { id: 2, nickname: 'ケン', balance: 3500, visiting: true },
-  { id: 3, nickname: 'あき', balance: 0, visiting: false },
-  { id: 4, nickname: 'さくら', balance: 6200, visiting: false },
-];
-
 export function createCustomerLedger(now: string): CustomerLedger {
-  return { startedAt: now, customers: sampleCustomers, visits: [], balanceChanges: [] };
+  return { startedAt: now, customers: [], visits: [], balanceChanges: [] };
+}
+
+const legacySampleNames = ['たろう', 'みどり', 'ケン', 'あき', 'さくら'];
+
+export function removeLegacySampleCustomers(ledger: CustomerLedger): CustomerLedger {
+  const sampleIds = new Set(ledger.customers
+    .filter(({ id, nickname, registeredAt }) => registeredAt === undefined && nickname === legacySampleNames[id])
+    .map(({ id }) => id));
+  if (sampleIds.size === 0) return ledger;
+
+  return {
+    ...ledger,
+    customers: ledger.customers.filter(({ id }) => !sampleIds.has(id)),
+    visits: ledger.visits.filter(({ customerId }) => !sampleIds.has(customerId)),
+    balanceChanges: ledger.balanceChanges.filter(({ customerId }) => !sampleIds.has(customerId)),
+  };
 }
 
 export class CustomerRuleError extends Error {}
