@@ -290,8 +290,6 @@ h1 { font-size: 1.7rem; }
   white-space: nowrap;
 }
 
-.empty-state { padding: 24px 4px; color: var(--muted); }
-.empty-state .secondary-button { margin-top: 8px; }
 .page-notice { margin-top: 8px; font-size: .9rem; }
 
 .ledger-scroll-track { display: none; }

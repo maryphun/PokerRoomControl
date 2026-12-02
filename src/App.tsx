@@ -84,7 +84,6 @@ export function App() {
   const opener = useRef<{ button: HTMLButtonElement; customerId?: number }>(null);
   const allFilter = useRef<HTMLButtonElement>(null);
   const visitingFilter = useRef<HTMLButtonElement>(null);
-  const searchField = useRef<HTMLInputElement>(null);
   const visitOk = useRef<HTMLButtonElement>(null);
   const duplicateHintId = useId();
   const visitMessageId = useId();
@@ -94,8 +93,6 @@ export function App() {
   const nextId = (customers.at(-1)?.id ?? -1) + 1;
   const matches = customers.filter((customer) => matchesCustomer(customer, query));
   const visibleCustomers = visitingOnly ? matches.filter((customer) => customer.visiting) : matches;
-  const hasQuery = Boolean(query.trim());
-  const hiddenByFilter = visitingOnly && matches.length > 0 && visibleCustomers.length === 0;
   const customerSheet = sheet?.kind === 'customer' ? sheet : null;
   const selectedCustomer = customerSheet
     ? customers.find((customer) => customer.id === customerSheet.id)
@@ -237,7 +234,6 @@ export function App() {
             <label className="search">
               <span className="search-icon" aria-hidden="true" />
               <input
-                ref={searchField}
                 aria-label="ニックネーム・顧客コードで検索"
                 type="search"
                 placeholder="検索"
@@ -272,7 +268,7 @@ export function App() {
                   <button className="secondary-button" type="button" onClick={() => void customerStore.refresh()}>再読み込み</button>
                 </div>
               )}
-              {visibleCustomers.length > 0 ? (
+              {visibleCustomers.length > 0 && (
                 <>
                   <div className="ledger-amount-heading" aria-hidden="true">残高</div>
                   <ul className="record-list record-list--outlined">
@@ -298,23 +294,6 @@ export function App() {
                     ))}
                   </ul>
                 </>
-              ) : customerStore.ledger && (
-                <div className="empty-state">
-                  <p>{hiddenByFilter
-                    ? (hasQuery ? '該当するお客様は来店中ではありません' : '来店中のお客様はいません')
-                    : hasQuery ? '該当するお客様がいません' : 'お客様がいません'}</p>
-                  {hiddenByFilter ? (
-                    <button className="secondary-button" type="button" onClick={() => {
-                      setVisitingOnly(false);
-                      allFilter.current?.focus();
-                    }}>すべてを表示</button>
-                  ) : hasQuery && (
-                    <button className="secondary-button" type="button" onClick={() => {
-                      setQuery('');
-                      searchField.current?.focus();
-                    }}>検索をクリア</button>
-                  )}
-                </div>
               )}
               <span className="visually-hidden" role="status">{visibleCustomers.length}名</span>
             </LedgerPane>
