@@ -1,0 +1,544 @@
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import { ChipKeypad } from './ChipKeypad';
+import { LedgerPane } from './LedgerPane';
+import { ReportsView } from './ReportsView';
+import { Dialog } from './Dialog';
+import { SalesCategories } from './SalesCategories';
+import { SalesView } from './SalesView';
+import { TournamentView } from './TournamentView';
+import { useSalesLedger } from './useSalesLedger';
+import { useBrowserLedger } from './useBrowserLedger';
+import { activeCustomerRepository, activeCustomerStorageName, demoMode } from './demoLedgers';
+import { customerCode, CustomerRuleError, formatBalance, matchesCustomer, sameNickname } from './customers';
+import type { ChipDirection, CustomerCommand } from './customers';
+
+const tabs = [
+  { id: 'customers', label: 'お客様' },
+  { id: 'sales', label: '売上' },
+  { id: 'tournaments', label: 'トナメ' },
+  { id: 'reports', label: '報告' },
+] as const;
+
+const settingsKey = demoMode ? 'poker-room-control.settings.demo' : 'poker-room-control.settings';
+const legacyChipNameKey = 'poker-room-control.chip-name';
+const defaultSettings = { shopName: '店舗名', chipName: 'チップ' };
+type TabId = (typeof tabs)[number]['id'];
+type CustomerSheet = {
+  kind: 'customer';
+  id: number;
+  registered?: boolean;
+  visitResult?: 'check-in' | 'check-out';
+  chipDirection?: ChipDirection;
+  chipResult?: { before: number; after: number };
+  chipFocus?: ChipDirection;
+};
+type Sheet = { kind: 'register' } | { kind: 'settings'; fromCategories?: boolean } | { kind: 'sales-categories' } | CustomerSheet;
+
+function loadSettings() {
+  try {
+    const stored = localStorage.getItem(settingsKey);
+    const saved = stored ? JSON.parse(stored) : null;
+    if (typeof saved?.shopName === 'string' && typeof saved?.chipName === 'string') {
+      return { shopName: saved.shopName, chipName: saved.chipName };
+    }
+  } catch {
+    // A missing or unreadable settings record can still use the previous name.
+  }
+  try {
+    return { ...defaultSettings, chipName: demoMode ? defaultSettings.chipName : localStorage.getItem(legacyChipNameKey) || defaultSettings.chipName };
+  } catch {
+    return defaultSettings;
+  }
+}
+
+function readRequiredText(form: HTMLFormElement, field: string) {
+  const input = form.elements.namedItem(field);
+  if (!(input instanceof HTMLInputElement)) return null;
+
+  const value = input.value.trim();
+  if (value) return value;
+
+  input.setCustomValidity('入力してください');
+  input.reportValidity();
+  return null;
+}
+
+export function App() {
+  const [tab, setTab] = useState<TabId>(demoMode ? 'reports' : 'customers');
+  const customerStore = useBrowserLedger(activeCustomerRepository, activeCustomerStorageName);
+  const customers = customerStore.ledger?.customers ?? [];
+  const [{ shopName, chipName }, setSettings] = useState(loadSettings);
+  const [settingsDraft, setSettingsDraft] = useState(defaultSettings);
+  const salesStore = useSalesLedger();
+  const [query, setQuery] = useState('');
+  const [visitingOnly, setVisitingOnly] = useState(false);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [draftNickname, setDraftNickname] = useState('');
+  const [settingsError, setSettingsError] = useState(false);
+  const [settingsSaved, setSettingsSaved] = useState(false);
+  const [lastVisit, setLastVisit] = useState<{ id: number; nickname: string; visiting: boolean; eventId: number } | null>(null);
+  const [customerSaving, setCustomerSaving] = useState(false);
+  const [customerError, setCustomerError] = useState('');
+  const customerWritePending = useRef(false);
+  const opener = useRef<{ button: HTMLButtonElement; customerId?: number }>(null);
+  const allFilter = useRef<HTMLButtonElement>(null);
+  const visitingFilter = useRef<HTMLButtonElement>(null);
+  const searchField = useRef<HTMLInputElement>(null);
+  const visitOk = useRef<HTMLButtonElement>(null);
+  const duplicateHintId = useId();
+  const visitMessageId = useId();
+  const chipResultId = useId();
+
+  const activeIndex = tabs.findIndex((item) => item.id === tab);
+  const nextId = (customers.at(-1)?.id ?? -1) + 1;
+  const matches = customers.filter((customer) => matchesCustomer(customer, query));
+  const visibleCustomers = visitingOnly ? matches.filter((customer) => customer.visiting) : matches;
+  const hasQuery = Boolean(query.trim());
+  const hiddenByFilter = visitingOnly && matches.length > 0 && visibleCustomers.length === 0;
+  const customerSheet = sheet?.kind === 'customer' ? sheet : null;
+  const selectedCustomer = customerSheet
+    ? customers.find((customer) => customer.id === customerSheet.id)
+    : undefined;
+  const visitConfirmed = Boolean(customerSheet?.visitResult);
+  const chipDirection = customerSheet?.chipDirection;
+  const duplicateCodes = sheet?.kind === 'register' && draftNickname.trim()
+    ? customers.filter((customer) => sameNickname(customer.nickname, draftNickname))
+      .map((customer) => customerCode(customer.id))
+    : [];
+
+  useLayoutEffect(() => {
+    if (sheet || !opener.current) return;
+    const { button, customerId } = opener.current;
+    opener.current = null;
+    const restoredRow = customerId === undefined ? null : document.getElementById(`customer-row-${customerId}`);
+    const fallback = visitingOnly ? visitingFilter.current : allFilter.current;
+    (button.isConnected ? button : restoredRow ?? fallback)?.focus();
+  }, [sheet, visitingOnly, lastVisit]);
+
+  useLayoutEffect(() => {
+    if (visitConfirmed) visitOk.current?.focus();
+  }, [visitConfirmed]);
+
+  function openSheet(next: Sheet, trigger: HTMLButtonElement) {
+    if (customerWritePending.current) return;
+    opener.current = { button: trigger, customerId: next.kind === 'customer' ? next.id : undefined };
+    setDraftNickname('');
+    setSettingsError(false);
+    setSettingsSaved(false);
+    setLastVisit(null);
+    setCustomerError('');
+    if (next.kind === 'settings') setSettingsDraft({ shopName, chipName });
+    setSheet(next);
+  }
+
+  function closeSheet() {
+    if (!customerWritePending.current) {
+      setCustomerError('');
+      setSheet(null);
+    }
+  }
+
+  async function writeCustomer(command: CustomerCommand) {
+    if (customerWritePending.current) return null;
+    customerWritePending.current = true;
+    setCustomerSaving(true);
+    setCustomerError('');
+    try {
+      return await customerStore.write(command);
+    } catch (error) {
+      setCustomerError(error instanceof CustomerRuleError ? error.message : 'お客様の記録を保存できませんでした');
+      return null;
+    } finally {
+      customerWritePending.current = false;
+      setCustomerSaving(false);
+    }
+  }
+
+  async function registerCustomer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const nickname = readRequiredText(event.currentTarget, 'nickname');
+    if (!nickname) return;
+    const saved = await writeCustomer({ kind: 'register', nickname });
+    const registered = saved?.customers.at(-1);
+    if (registered) setSheet({ kind: 'customer', id: registered.id, registered: true });
+  }
+
+  function saveSettings(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = readRequiredText(event.currentTarget, 'shopName');
+    if (!name) return;
+    const unit = readRequiredText(event.currentTarget, 'chipName');
+    if (!unit) return;
+
+    const next = { shopName: name, chipName: unit };
+    try {
+      localStorage.setItem(settingsKey, JSON.stringify(next));
+    } catch {
+      setSettingsError(true);
+      return;
+    }
+    setSettings(next);
+    setSettingsSaved(true);
+    closeSheet();
+  }
+
+  async function recordVisit(id: number, nickname: string, visiting: boolean, current: CustomerSheet) {
+    const saved = await writeCustomer({ kind: 'visit', id, visiting });
+    const event = saved?.visits.at(-1);
+    if (event) {
+      setLastVisit({ id, nickname, visiting, eventId: event.id });
+      setSheet({ ...current, visitResult: visiting ? 'check-in' : 'check-out' });
+    }
+  }
+
+  async function undoVisit(visit: NonNullable<typeof lastVisit>, trigger: HTMLButtonElement) {
+    const saved = await writeCustomer({ kind: 'undo-visit', id: visit.id, eventId: visit.eventId });
+    if (saved) {
+      opener.current = { button: trigger, customerId: visit.id };
+      setLastVisit(null);
+    }
+  }
+
+  function returnFromKeypad(current: CustomerSheet, direction: ChipDirection) {
+    if (customerWritePending.current) return;
+    setCustomerError('');
+    setSheet({ ...current, chipDirection: undefined, chipFocus: direction });
+  }
+
+  async function changeChips(id: number, current: CustomerSheet, direction: ChipDirection, amount: number) {
+    const saved = await writeCustomer({ kind: 'chips', id, direction, amount });
+    const change = saved?.balanceChanges.at(-1);
+    if (change) setSheet({ ...current, chipDirection: undefined, chipResult: { before: change.previousBalance, after: change.balance }, chipFocus: direction });
+  }
+
+  return (
+    <div className="app" data-ledger-view={tab === 'tournaments' ? undefined : tab}>
+      <header className="shop-header page-width">
+        <div className="shop-name">{shopName}{demoMode && <span className="demo-label">デモ</span>}</div>
+        <button className="secondary-button" type="button" onClick={(event) => openSheet({ kind: 'settings' }, event.currentTarget)}>
+          設定
+        </button>
+      </header>
+
+      <main className="page-width main" id="main-content" aria-labelledby="page-title">
+        {tab !== 'sales' && tab !== 'tournaments' && <div className="page-heading">
+          <h1 id="page-title">{tabs[activeIndex].label}</h1>
+          {tab === 'customers' && (
+            <button className="primary-button" type="button" disabled={!customerStore.ledger || customerStore.loadFailed || customerSaving} onClick={(event) => openSheet({ kind: 'register' }, event.currentTarget)}>
+              新規登録
+            </button>
+          )}
+        </div>}
+        <div role="status">{settingsSaved && <p className="page-notice">設定を保存しました</p>}</div>
+
+        {tab === 'customers' ? (
+          <>
+            <label className="search">
+              <span className="search-icon" aria-hidden="true" />
+              <input
+                ref={searchField}
+                aria-label="ニックネーム・顧客コードで検索"
+                type="search"
+                placeholder="検索"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </label>
+            <div className="filters" data-second={visitingOnly} role="group" aria-label="表示するお客様">
+              <span className="filter-highlight" aria-hidden="true" />
+              <button ref={allFilter} type="button" aria-pressed={!visitingOnly} onClick={() => setVisitingOnly(false)}>
+                すべて
+              </button>
+              <button ref={visitingFilter} type="button" aria-pressed={visitingOnly} onClick={() => setVisitingOnly(true)}>
+                来店中
+              </button>
+            </div>
+
+            {!sheet && customerError && <p className="form-note form-error" role="alert">{customerError}</p>}
+            {!sheet && lastVisit && (
+              <div className="visit-feedback">
+                <p role="status">{lastVisit.nickname}さんの{lastVisit.visiting ? '来店' : '退店'}</p>
+                <button className="secondary-button" type="button" disabled={customerSaving} onClick={(event) => void undoVisit(lastVisit, event.currentTarget)}>
+                  取り消す
+                </button>
+              </div>
+            )}
+
+            <LedgerPane label="お客様一覧" resetKey={`${visitingOnly}:${query}`} busy={!customerStore.ledger && !customerStore.loadFailed}>
+              {customerStore.loadFailed && (
+                <div className="sales-status" role="alert">
+                  <p>お客様の記録を読み込めませんでした</p>
+                  <button className="secondary-button" type="button" onClick={() => void customerStore.refresh()}>再読み込み</button>
+                </div>
+              )}
+              {visibleCustomers.length > 0 ? (
+                <>
+                  <div className="ledger-amount-heading" aria-hidden="true">残高</div>
+                  <ul className="record-list record-list--outlined">
+                    {visibleCustomers.map((customer) => (
+                      <li key={customer.id}>
+                        <button
+                          id={`customer-row-${customer.id}`}
+                          className="record-row"
+                          type="button"
+                          onClick={(event) => openSheet({ kind: 'customer', id: customer.id }, event.currentTarget)}
+                          aria-label={`${customer.nickname}さん、顧客コード ${customerCode(customer.id)}、${customer.visiting ? '来店中' : '来店していません'}、残高 ${formatBalance.format(customer.balance)} ${chipName}`}
+                        >
+                          <span className="record-identity">
+                            <span className="record-name">{customer.nickname}<span className="honorific">さん</span></span>
+                            <span className="record-meta">
+                              <span className="record-meta-value">{customerCode(customer.id)}</span>
+                              {!visitingOnly && customer.visiting && <span className="visit-label">来店中</span>}
+                            </span>
+                          </span>
+                          <span className="record-amount">{formatBalance.format(customer.balance)}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : customerStore.ledger && (
+                <div className="empty-state">
+                  <p>{hiddenByFilter
+                    ? (hasQuery ? '該当するお客様は来店中ではありません' : '来店中のお客様はいません')
+                    : '該当するお客様がいません'}</p>
+                  {hiddenByFilter ? (
+                    <button className="secondary-button" type="button" onClick={() => {
+                      setVisitingOnly(false);
+                      allFilter.current?.focus();
+                    }}>すべてを表示</button>
+                  ) : hasQuery && (
+                    <button className="secondary-button" type="button" onClick={() => {
+                      setQuery('');
+                      searchField.current?.focus();
+                    }}>検索をクリア</button>
+                  )}
+                </div>
+              )}
+              <span className="visually-hidden" role="status">{visibleCustomers.length}名</span>
+            </LedgerPane>
+          </>
+        ) : tab === 'sales' ? <SalesView store={salesStore} /> : tab === 'reports' ? (
+          <ReportsView
+            customers={customerStore.ledger}
+            sales={salesStore.ledger}
+            chipName={chipName}
+            loadFailed={customerStore.loadFailed || salesStore.loadFailed}
+            retry={() => { void customerStore.refresh(); void salesStore.refresh(); }}
+          />
+        ) : (
+          <TournamentView
+            chipName={chipName}
+            storageKey={demoMode ? 'poker-room-control.tournaments.demo' : 'poker-room-control.tournaments'}
+          />
+        )}
+      </main>
+
+      <nav className="bottom-nav" aria-label="メインメニュー">
+        <div className="nav-inner page-width">
+          <span
+            className="nav-highlight"
+            aria-hidden="true"
+            style={{ transform: `translateX(${activeIndex * 100}%)` }}
+          />
+          {tabs.map((item) => (
+            <button
+              className="nav-button"
+              key={item.id}
+              type="button"
+              aria-current={item.id === tab ? 'page' : undefined}
+              onClick={() => setTab(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      {sheet?.kind === 'register' && (
+        <Dialog title="新規登録" onClose={closeSheet} code={customerCode(nextId)}>
+          <form onSubmit={registerCustomer}>
+            <label className="form-field">
+              ニックネーム
+              <input
+                name="nickname"
+                maxLength={40}
+                disabled={customerSaving}
+                required
+                data-dialog-focus
+                aria-describedby={duplicateCodes.length > 0 ? duplicateHintId : undefined}
+                onChange={(event) => setDraftNickname(event.currentTarget.value)}
+                onInput={(event) => event.currentTarget.setCustomValidity('')}
+              />
+            </label>
+            <div id={duplicateHintId} role="status">
+              {duplicateCodes.length > 0 && (
+                <p className="form-note">同じニックネームがあります（{duplicateCodes.slice(0, 3).join('、')}{duplicateCodes.length > 3 ? ` ほか${duplicateCodes.length - 3}名` : ''}）</p>
+              )}
+            </div>
+            {customerError && <p className="form-note form-error" role="alert">{customerError}</p>}
+            <div className="dialog-actions">
+              <button className="secondary-button" type="button" disabled={customerSaving} onClick={closeSheet}>キャンセル</button>
+              <button className="primary-button" type="submit" disabled={customerSaving}>登録</button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+
+      {sheet?.kind === 'settings' && (
+        <Dialog title="設定" onClose={closeSheet} focusTitle={!sheet.fromCategories} handoff={sheet.fromCategories}>
+          <form className="settings-form" onSubmit={saveSettings}>
+            <div className="settings-options">
+              <label className="form-field settings-field">
+                店舗名
+                <input
+                  name="shopName"
+                  value={settingsDraft.shopName}
+                  onChange={(event) => setSettingsDraft({ ...settingsDraft, shopName: event.target.value })}
+                  maxLength={40}
+                  required
+                  onInput={(event) => event.currentTarget.setCustomValidity('')}
+                />
+              </label>
+              <label className="form-field settings-field">
+                チップ名
+                <input
+                  name="chipName"
+                  value={settingsDraft.chipName}
+                  onChange={(event) => setSettingsDraft({ ...settingsDraft, chipName: event.target.value })}
+                  maxLength={24}
+                  required
+                  onInput={(event) => event.currentTarget.setCustomValidity('')}
+                />
+              </label>
+              <button
+                className="secondary-button settings-category-link"
+                type="button"
+                data-dialog-focus={sheet.fromCategories || undefined}
+                onClick={() => setSheet({ kind: 'sales-categories' })}
+              >
+                売上区分
+              </button>
+            </div>
+            {settingsError && <p className="form-note form-error" role="alert">設定を保存できませんでした。ブラウザーの保存設定を確認してください。</p>}
+            <div className="dialog-actions">
+              <button className="secondary-button" type="button" onClick={closeSheet}>キャンセル</button>
+              <button className="primary-button" type="submit">保存</button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+      {sheet?.kind === 'sales-categories' && <SalesCategories store={salesStore} back={() => setSheet({ kind: 'settings', fromCategories: true })} />}
+
+      {customerSheet && selectedCustomer && (visitConfirmed ? (
+        <Dialog
+          title={`${selectedCustomer.nickname}さん`}
+          onClose={closeSheet}
+          handoff
+          code={customerCode(selectedCustomer.id)}
+          variant="visit-confirmation"
+        >
+          <dl className="customer-details">
+            <div><dt>残高</dt><dd>{formatBalance.format(selectedCustomer.balance)} {chipName}</dd></div>
+          </dl>
+          <p className="visit-confirmation-message" id={visitMessageId}>
+            {customerSheet.visitResult === 'check-in' ? '来店しました。' : '退店しました。'}
+          </p>
+          <div className="visit-confirmation-actions">
+            <button ref={visitOk} className="primary-button" type="button" aria-describedby={visitMessageId} onClick={closeSheet}>
+              OK
+            </button>
+          </div>
+        </Dialog>
+      ) : chipDirection ? (
+        <Dialog
+          key="chip-keypad"
+          title={`${selectedCustomer.nickname}さん`}
+          code={customerCode(selectedCustomer.id)}
+          onClose={() => returnFromKeypad(customerSheet, chipDirection)}
+          handoff
+          variant="chip-dialog"
+        >
+          <ChipKeypad
+            direction={chipDirection}
+            balance={selectedCustomer.balance}
+            chipName={chipName}
+            pending={customerSaving}
+            error={customerError}
+            onCancel={() => returnFromKeypad(customerSheet, chipDirection)}
+            onConfirm={(amount) => void changeChips(selectedCustomer.id, customerSheet, chipDirection, amount)}
+          />
+        </Dialog>
+      ) : customerSheet.chipResult ? (
+        <Dialog
+          key="chip-result"
+          title={`${selectedCustomer.nickname}さん`}
+          onClose={() => setSheet({ ...customerSheet, chipResult: undefined })}
+          handoff
+          variant="chip-confirmation"
+        >
+          <p className="chip-confirmation-balance" id={chipResultId}>
+            {formatBalance.format(customerSheet.chipResult.before)} → {formatBalance.format(customerSheet.chipResult.after)} {chipName}
+          </p>
+          <div className="chip-confirmation-actions">
+            <button
+              className="primary-button"
+              type="button"
+              aria-describedby={chipResultId}
+              data-dialog-focus
+              onClick={() => setSheet({ ...customerSheet, chipResult: undefined })}
+            >
+              OK
+            </button>
+          </div>
+        </Dialog>
+      ) : (
+        <Dialog
+          title={`${selectedCustomer.nickname}さん`}
+          onClose={closeSheet}
+          handoff={customerSheet.registered}
+          code={customerCode(selectedCustomer.id)}
+          variant="record-detail-dialog"
+        >
+          {customerSheet.registered && (
+            <p className="form-note registration-confirmation" tabIndex={-1} data-dialog-focus={customerSheet.chipFocus ? undefined : true}>
+              {selectedCustomer.nickname}さんを登録しました
+            </p>
+          )}
+          <dl className="customer-details">
+            <div><dt>残高</dt><dd>{formatBalance.format(selectedCustomer.balance)} {chipName}</dd></div>
+            <div><dt>来店状況</dt><dd>{selectedCustomer.visiting ? '来店中' : '来店していません'}</dd></div>
+          </dl>
+          {customerError && <p className="form-note form-error" role="alert">{customerError}</p>}
+          <div className="chip-actions" role="group" aria-label="残高の変更">
+            <button
+              className="primary-button chip-button--add"
+              type="button"
+              data-dialog-focus={customerSheet.chipFocus === 'add' || undefined}
+              disabled={customerSaving || customerStore.loadFailed}
+              onClick={() => { setCustomerError(''); setSheet({ ...customerSheet, chipDirection: 'add' }); }}
+            >
+              +{chipName}
+            </button>
+            <button
+              className="primary-button chip-button--remove"
+              type="button"
+              data-dialog-focus={customerSheet.chipFocus === 'remove' || undefined}
+              disabled={customerSaving || customerStore.loadFailed}
+              onClick={() => { setCustomerError(''); setSheet({ ...customerSheet, chipDirection: 'remove' }); }}
+            >
+              -{chipName}
+            </button>
+          </div>
+          <div className="dialog-actions">
+            <button className="secondary-button" type="button" disabled={customerSaving} onClick={closeSheet}>閉じる</button>
+            <button className="primary-button" type="button" disabled={customerSaving || customerStore.loadFailed} onClick={() => void recordVisit(selectedCustomer.id, selectedCustomer.nickname, !selectedCustomer.visiting, customerSheet)}>
+              {selectedCustomer.visiting ? '退店' : '来店'}
+            </button>
+          </div>
+        </Dialog>
+      ))}
+    </div>
+  );
+}
