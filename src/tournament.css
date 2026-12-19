@@ -77,18 +77,19 @@
   background: var(--paper);
 }
 .tournament-next {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
   flex: 1;
   min-width: 0;
-  gap: 8px;
-  padding: 8px 4px 8px 12px;
+  gap: 2px 1em;
+  padding: 6px 8px;
+  text-align: end;
   color: var(--muted);
-  font-size: .8125rem;
-  overflow-wrap: anywhere;
+  font-size: .75rem;
 }
-.tournament-next strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.tournament-next strong { color: var(--ink); font-size: .9375rem; font-variant-numeric: tabular-nums; }
 .tournament-clock-footer button {
   display: grid;
   flex: 0 0 44px;
@@ -260,7 +261,8 @@
 .tournament-clock[data-expanded] :is(.tournament-ante strong, .tournament-next strong) { color: var(--clock-surface); }
 .tournament-clock[data-expanded] .tournament-clock-footer { border-color: #3d6f5d; background: var(--clock-pine); }
 .tournament-clock[data-expanded] .tournament-clock-footer button:focus-visible { outline-color: var(--clock-surface); }
-.tournament-clock[data-expanded] .tournament-next { padding-inline-start: clamp(8px, 2.7vmin, 28px); }
+.tournament-clock[data-expanded] .tournament-next { padding-inline-end: clamp(8px, 2.7vmin, 28px); }
+.tournament-clock[data-expanded] .tournament-next strong { font-size: clamp(.9375rem, 3vmin, 2.125rem); }
 .tournament-clock[data-expanded] .tournament-fullscreen { background: #214e40; color: var(--clock-surface); }
 .tournament-clock[data-expanded] .tournament-fullscreen:active { background: #3d6f5d; }
 .tournament-playback { background: rgb(227 235 220 / .5); color: #0b2e24; }

@@ -36,16 +36,16 @@ function TournamentClock({ status, preset, index, time, expanded, toggle, expand
   error: string;
 }) {
   const level = preset.levels[index];
-  const next = status === 'ended' ? undefined : preset.levels[index + 1];
-  const blindCount = preset.levels.filter(({ kind }) => kind === 'blind').length;
+  const blinds = preset.levels.filter(level => level.kind === 'blind');
   const blindIndex = preset.levels.slice(0, index + 1).filter(({ kind }) => kind === 'blind').length;
+  const nextBlind = status === 'ended' ? undefined : blinds[blindIndex];
 
   return (
     <section className="tournament-clock" ref={cardRef} aria-label="トーナメント時計"
       data-state={status} data-expanded={expanded || undefined}>
       <header className="tournament-clock-header">
         <span role="status">{statusLabels[status]}</span>
-        <span>{level.kind === 'break' ? '休憩' : `レベル ${blindIndex} / ${blindCount}`}</span>
+        <span>{level.kind === 'break' ? '休憩' : `レベル ${blindIndex} / ${blinds.length}`}</span>
       </header>
       <div className="tournament-clock-face">
         <div className="tournament-time" role="timer" aria-label="残り時間">{time}</div>
@@ -65,9 +65,9 @@ function TournamentClock({ status, preset, index, time, expanded, toggle, expand
             <span aria-hidden="true" />
           </button>
         )}
-        {next && (
+        {nextBlind && (
           <p className="tournament-next">
-            <span>次</span><strong>{next.kind === 'blind' ? blindText(next) : '休憩'}</strong><span>{next.minutes}分</span>
+            <span>次のブラインド</span> <strong>{blindText(nextBlind)}</strong>
           </p>
         )}
         <button className="tournament-fullscreen" type="button" ref={buttonRef}
