@@ -116,7 +116,6 @@ export function App() {
   const [draftNickname, setDraftNickname] = useState('');
   const [settingsError, setSettingsError] = useState(false);
   const [settingsSaved, setSettingsSaved] = useState(false);
-  const [lastVisit, setLastVisit] = useState<{ id: number; nickname: string; visiting: boolean; eventId: number } | null>(null);
   const [customerSaving, setCustomerSaving] = useState(false);
   useAppUpdates(tab, customerSaving);
   const [customerError, setCustomerError] = useState('');
@@ -151,7 +150,7 @@ export function App() {
     const restoredRow = customerId === undefined ? null : document.getElementById(`customer-row-${customerId}`);
     const fallback = visitingOnly ? visitingFilter.current : allFilter.current;
     (button.isConnected ? button : restoredRow ?? fallback)?.focus();
-  }, [sheet, visitingOnly, lastVisit]);
+  }, [sheet, visitingOnly]);
 
   useLayoutEffect(() => {
     if (visitConfirmed) visitOk.current?.focus();
@@ -163,7 +162,6 @@ export function App() {
     setDraftNickname('');
     setSettingsError(false);
     setSettingsSaved(false);
-    setLastVisit(null);
     setCustomerError('');
     if (next.kind === 'settings') setSettingsDraft(settings);
     setSheet(next);
@@ -221,20 +219,10 @@ export function App() {
     closeSheet();
   }
 
-  async function recordVisit(id: number, nickname: string, visiting: boolean, current: CustomerSheet) {
-    const saved = await writeCustomer({ kind: 'visit', id, visiting });
-    const event = saved?.visits.at(-1);
-    if (event) {
-      setLastVisit({ id, nickname, visiting, eventId: event.id });
-      setSheet({ ...current, visitResult: visiting ? 'check-in' : 'check-out' });
-    }
-  }
-
-  async function undoVisit(visit: NonNullable<typeof lastVisit>, trigger: HTMLButtonElement) {
-    const saved = await writeCustomer({ kind: 'undo-visit', id: visit.id, eventId: visit.eventId });
+  async function recordVisit(current: CustomerSheet, visiting: boolean) {
+    const saved = await writeCustomer({ kind: 'visit', id: current.id, visiting });
     if (saved) {
-      opener.current = { button: trigger, customerId: visit.id };
-      setLastVisit(null);
+      setSheet({ ...current, visitResult: visiting ? 'check-in' : 'check-out' });
     }
   }
 
@@ -284,14 +272,6 @@ export function App() {
             </div>
 
             {!sheet && customerError && <p className="form-note form-error" role="alert">{customerError}</p>}
-            {!sheet && lastVisit && (
-              <div className="visit-feedback">
-                <p role="status">{lastVisit.nickname}さんの{lastVisit.visiting ? '来店' : '退店'}</p>
-                <button className="secondary-button" type="button" disabled={customerSaving} onClick={(event) => void undoVisit(lastVisit, event.currentTarget)}>
-                  取り消す
-                </button>
-              </div>
-            )}
 
             <LedgerPane label="お客様一覧" resetKey={`${visitingOnly}:${query}`} busy={!customerStore.ledger && !customerStore.loadFailed}>
               {customerStore.loadFailed && (
@@ -305,7 +285,7 @@ export function App() {
                   <div className="ledger-amount-heading" aria-hidden="true">残高</div>
                   <ul className="record-list record-list--outlined">
                     {visibleCustomers.map((customer) => (
-                      <li key={customer.id}>
+                      <li key={customer.id} data-visiting={customer.visiting || undefined}>
                         <button
                           id={`customer-row-${customer.id}`}
                           className="record-row"
@@ -551,7 +531,7 @@ export function App() {
           </div>
           <div className="dialog-actions">
             <button className="secondary-button" type="button" disabled={customerSaving} onClick={closeSheet}>閉じる</button>
-            <button className="primary-button" type="button" disabled={customerSaving || customerStore.loadFailed} onClick={() => void recordVisit(selectedCustomer.id, selectedCustomer.nickname, !selectedCustomer.visiting, customerSheet)}>
+            <button className="primary-button" type="button" disabled={customerSaving || customerStore.loadFailed} onClick={() => void recordVisit(customerSheet, !selectedCustomer.visiting)}>
               {selectedCustomer.visiting ? '退店' : '来店'}
             </button>
           </div>

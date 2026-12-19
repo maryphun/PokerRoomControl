@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { CustomerSearch } from './CustomerSearch';
+import { HistoryDateFilter } from './HistoryDateFilter';
 import { customerCode, formatBalance, matchesCustomer } from './customers';
 import type { CustomerLedger } from './customers';
 import { LedgerPane } from './LedgerPane';
@@ -26,21 +27,7 @@ export function ChipHistory({ ledger, chipName, loadFailed, retry }: {
     <>
       <div className="page-heading">
         <h1 id="page-title">履歴</h1>
-        <div className="history-filter">
-          <label className="sales-date">
-            <span aria-hidden="true">{date ? date.replaceAll('-', '/') : '日付'}</span>
-            <span className="sales-calendar" aria-hidden="true" />
-            <input type="date" aria-label="取引日" lang="ja" value={date}
-              onChange={event => setDate(event.currentTarget.value)}
-              onClick={event => {
-                try { event.currentTarget.showPicker?.(); } catch { /* Native date control handles the tap. */ }
-              }} />
-          </label>
-          {date && <button className="secondary-button" type="button" aria-label="日付を解除"
-            onClick={() => setDate('')}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-            </svg></button>}
-        </div>
+        <HistoryDateFilter date={date} onChange={setDate} />
       </div>
       <CustomerSearch query={query} onChange={setQuery} />
       <LedgerPane label="チップ履歴" resetKey={`${date}:${query}`} busy={!ledger && !loadFailed}>
