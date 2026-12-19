@@ -35,13 +35,14 @@ function TournamentNumberField({ label, value, min = 1, max, onChange }: {
 function TournamentPresetEditor({ preset, chipName, onSave, onBack }: {
   preset: TournamentPreset | null;
   chipName: string;
-  onSave: (draft: TournamentPreset) => string;
+  onSave: (draft: TournamentPreset) => Promise<string>;
   onBack: () => void;
 }) {
   const [name, setName] = useState(preset?.name ?? '');
   const [stack, setStack] = useState(String(preset?.stack ?? 10_000));
   const [levels, setLevels] = useState(() => (preset?.levels ?? [blindLevel()]).map(fields));
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   const nextKey = useRef(levels.length);
   const listRef = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef<number | 'add' | null>(null);
@@ -80,8 +81,10 @@ function TournamentPresetEditor({ preset, chipName, onSave, onBack }: {
     setError('');
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
+    setSaving(true);
     const draft: TournamentPreset = {
       id: preset?.id ?? 0,
       name: name.trim(),
@@ -93,13 +96,14 @@ function TournamentPresetEditor({ preset, chipName, onSave, onBack }: {
     const issue = !draft.name ? 'プリセット名を入力してください'
       : !draft.levels.some(({ kind }) => kind === 'blind') ? 'レベルを1つ以上追加してください'
       : !validTournamentPreset({ ...draft, id: draft.id || 1 }) ? 'レベルとブラインドを確認してください'
-      : onSave(draft);
+      : await onSave(draft);
+    setSaving(false);
     setError(issue);
   }
 
   let blindIndex = 0;
   return (
-    <Dialog title={preset ? 'プリセット編集' : 'プリセット追加'} variant="tournament-editor" onClose={onBack} handoff focusTitle>
+    <Dialog title={preset ? 'プリセット編集' : 'プリセット追加'} variant="tournament-editor" onClose={() => !saving && onBack()} handoff focusTitle>
       <form className="tournament-editor-form" onSubmit={submit}>
         <div className="tournament-editor-scroll" ref={listRef}>
           <div className="tournament-editor-basics">
@@ -153,8 +157,8 @@ function TournamentPresetEditor({ preset, chipName, onSave, onBack }: {
         <div className="tournament-editor-footer">
           {error && <p className="form-note form-error" role="alert">{error}</p>}
           <div className="dialog-actions">
-            <button className="secondary-button" type="button" onClick={onBack}>戻る</button>
-            <button className="primary-button" type="submit">保存</button>
+            <button className="secondary-button" type="button" disabled={saving} onClick={onBack}>戻る</button>
+            <button className="primary-button" type="submit" disabled={saving}>保存</button>
           </div>
         </div>
       </form>
@@ -165,7 +169,7 @@ function TournamentPresetEditor({ preset, chipName, onSave, onBack }: {
 export function TournamentPresets({ presets, chipName, onSave, onClose }: {
   presets: TournamentPreset[];
   chipName: string;
-  onSave: (draft: TournamentPreset) => string;
+  onSave: (draft: TournamentPreset, original: TournamentPreset | null) => Promise<string>;
   onClose: () => void;
 }) {
   const [editor, setEditor] = useState<TournamentPreset | 'new' | null>(null);
@@ -179,8 +183,8 @@ export function TournamentPresets({ presets, chipName, onSave, onClose }: {
   if (editor !== null) {
     return (
       <TournamentPresetEditor preset={editor === 'new' ? null : editor} chipName={chipName}
-        onBack={() => setEditor(null)} onSave={(draft) => {
-          const error = onSave(draft);
+        onBack={() => setEditor(null)} onSave={async (draft) => {
+          const error = await onSave(draft, editor === 'new' ? null : editor);
           if (!error) onClose();
           return error;
         }} />

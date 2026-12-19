@@ -3,6 +3,7 @@ import { projectTournament, readTournament } from './tournaments';
 import type { TournamentData } from './tournaments';
 import { playSound, prepareSound, stopSound } from './tournamentSound';
 import type { SoundSettings } from './tournamentSound';
+import type { useCloudShop } from './useCloudShop';
 
 function restored(raw: string | null) {
   const data = readTournament(raw);
@@ -10,11 +11,18 @@ function restored(raw: string | null) {
 }
 
 // Own the run above the tab switcher so a blind change also sounds on お客様 and 報告.
-export function useTournament(storageKey: string, sound: SoundSettings) {
-  const [data, setData] = useState(() => {
+export function useTournament(storageKey: string, sound: SoundSettings, cloud?: ReturnType<typeof useCloudShop>) {
+  const [local, setData] = useState(() => {
     try { return restored(localStorage.getItem(storageKey)); }
     catch { return readTournament(null); }
   });
+  function withPresets(data: TournamentData) {
+    const presets = cloud?.shop?.presets;
+    if (!presets) return data;
+    const selectedId = presets.find(p => p.id === data.selectedId)?.id ?? presets[0].id;
+    return { ...data, presets, selectedId };
+  }
+  const data = withPresets(local);
   const { run } = data;
 
   useEffect(() => {
@@ -64,7 +72,7 @@ export function useTournament(storageKey: string, sound: SoundSettings) {
 
   function update(change: (current: TournamentData, timestamp: number) => TournamentData | string) {
     try {
-      const current = readTournament(localStorage.getItem(storageKey));
+      const current = withPresets(readTournament(localStorage.getItem(storageKey)));
       const timestamp = Date.now();
       const next = change(current, timestamp);
       if (typeof next === 'string') {
@@ -81,5 +89,5 @@ export function useTournament(storageKey: string, sound: SoundSettings) {
     }
   }
 
-  return { data, update };
+  return { data, update, cloud };
 }

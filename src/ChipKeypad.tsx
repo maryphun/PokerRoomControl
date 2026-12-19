@@ -6,11 +6,12 @@ import type { ChipDirection } from './customers';
 const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'delete'] as const;
 const maxDigits = String(Number.MAX_SAFE_INTEGER).length;
 
-export function ChipKeypad({ direction, balance, chipName, pending, error, onCancel, onConfirm }: {
+export function ChipKeypad({ direction, balance, chipName, pending, offline, error, onCancel, onConfirm }: {
   direction: ChipDirection;
   balance: number;
   chipName: string;
   pending: boolean;
+  offline: boolean;
   error: string;
   onCancel: () => void;
   onConfirm: (amount: number) => void;
@@ -48,7 +49,7 @@ export function ChipKeypad({ direction, balance, chipName, pending, error, onCan
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!pending && nextBalance !== null) onConfirm(amount);
+    if (!pending && !offline && nextBalance !== null) onConfirm(amount);
   }
 
   return (
@@ -94,7 +95,7 @@ export function ChipKeypad({ direction, balance, chipName, pending, error, onCan
 
       <div className="chip-keypad-actions">
         <button className="secondary-button" type="button" disabled={pending} onClick={onCancel}>戻る</button>
-        <button className={`primary-button chip-button--${direction}`} type="submit" disabled={pending || nextBalance === null}>
+        <button className={`primary-button chip-button--${direction}`} type="submit" disabled={pending || offline || nextBalance === null}>
           {action}
         </button>
       </div>

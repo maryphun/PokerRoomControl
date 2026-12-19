@@ -16,6 +16,7 @@ export function useBrowserLedger<Ledger, Command>(repository: LedgerRepository<L
   }
 
   useEffect(() => {
+    if (import.meta.env.MODE === 'cloud') return;
     const sync = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(storageName);
     channel.current = sync;
     sync?.addEventListener('message', refresh);

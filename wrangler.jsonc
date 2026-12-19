@@ -1,0 +1,24 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "poker-room-control",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-19",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": { "LOCAL_ONLY": "no" },
+  "assets": {
+    "directory": "./dist-cloud",
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true },
+    "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "poker-room-control",
+    "database_id": "07507d88-4b7a-4698-a585-84b251a4dcf3",
+    "migrations_dir": "migrations"
+  }]
+}

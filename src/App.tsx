@@ -15,6 +15,8 @@ import { defaultSound, prepareSound, readSound } from './tournamentSound';
 import { useTournament } from './useTournament';
 import { useSalesLedger } from './useSalesLedger';
 import { useBrowserLedger } from './useBrowserLedger';
+import { cloudMode, useCloudShop } from './useCloudShop';
+import { staleMessage } from './shop';
 import { useValueMotion } from './useValueMotion';
 import { updatedTab, useAppUpdates } from './useAppUpdates';
 import { activeCustomerRepository, activeCustomerStorageName, demoMode } from './demoLedgers';
@@ -103,19 +105,24 @@ export function App() {
   const [tab, setTab] = useState<TabId>(() =>
     visibleTabs.find((item) => item.id === updatedTab)?.id ?? (demoMode ? 'reports' : 'customers')
   );
-  const customerStore = useBrowserLedger(activeCustomerRepository, activeCustomerStorageName);
+  const cloud = useCloudShop(tab);
+  const localCustomers = useBrowserLedger(activeCustomerRepository, activeCustomerStorageName);
+  const customerStore = cloudMode ? cloud.customers : localCustomers;
   const customers = customerStore.ledger?.customers ?? [];
-  const [settings, setSettings] = useState(loadSettings);
+  const [localSettings, setSettings] = useState(loadSettings);
+  const settings = { ...localSettings, ...cloud.shop?.settings };
+  const settingsAtOpen = useRef(settings);
   const { shopName, chipName, sound } = settings;
-  const tournament = useTournament(tournamentKey, sound);
+  const tournament = useTournament(tournamentKey, sound, cloudMode ? cloud : undefined);
   const [settingsDraft, setSettingsDraft] = useState(defaultSettings);
-  const salesStore = useSalesLedger();
+  const localSales = useSalesLedger();
+  const salesStore = cloudMode ? cloud.sales : localSales;
   const [query, setQuery] = useState('');
   const [visitingOnly, setVisitingOnly] = useState(false);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const font = sheet?.kind === 'settings' ? settingsDraft.font : settings.font;
   const [draftNickname, setDraftNickname] = useState('');
-  const [settingsError, setSettingsError] = useState(false);
+  const [settingsError, setSettingsError] = useState('');
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [customerSaving, setCustomerSaving] = useState(false);
   useAppUpdates(tab, customerSaving);
@@ -162,10 +169,13 @@ export function App() {
     if (customerWritePending.current) return;
     opener.current = { button: trigger, customerId: next.kind === 'customer' ? next.id : undefined };
     setDraftNickname('');
-    setSettingsError(false);
+    setSettingsError('');
     setSettingsSaved(false);
     setCustomerError('');
-    if (next.kind === 'settings') setSettingsDraft(settings);
+    if (next.kind === 'settings') {
+      settingsAtOpen.current = settings;
+      setSettingsDraft(settings);
+    }
     setSheet(next);
   }
 
@@ -201,19 +211,30 @@ export function App() {
     if (registered) setSheet({ kind: 'customer', id: registered.id, registered: true });
   }
 
-  function saveSettings(event: FormEvent<HTMLFormElement>) {
+  async function saveSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (customerWritePending.current) return;
     const name = readRequiredText(event.currentTarget, 'shopName');
     if (!name) return;
     const unit = readRequiredText(event.currentTarget, 'chipName');
     if (!unit) return;
 
     const next = { ...settingsDraft, shopName: name, chipName: unit };
+    customerWritePending.current = true;
+    setCustomerSaving(true);
     try {
+      if (cloudMode) {
+        const original = settingsAtOpen.current;
+        if (original.shopName !== shopName || original.chipName !== chipName) throw new CustomerRuleError(staleMessage);
+        if (name !== shopName || unit !== chipName) await cloud.send({ kind: 'settings', shopName: name, chipName: unit });
+      }
       localStorage.setItem(settingsKey, JSON.stringify(next));
-    } catch {
-      setSettingsError(true);
+    } catch (error) {
+      setSettingsError(error instanceof CustomerRuleError ? error.message : '設定を保存できませんでした。ブラウザーの保存設定を確認してください。');
       return;
+    } finally {
+      customerWritePending.current = false;
+      setCustomerSaving(false);
     }
     if (tournament.data.run?.status === 'running') prepareSound(next.sound);
     setSettings(next);
@@ -244,7 +265,7 @@ export function App() {
     <div className="app" data-font={font} data-ledger-view={tab === 'tournaments' ? undefined : tab}>
       <header className="shop-header page-width">
         <div className="shop-name">{shopName}{demoMode && <span className="demo-label">デモ</span>}</div>
-        <button className="secondary-button" type="button" onClick={(event) => openSheet({ kind: 'settings' }, event.currentTarget)}>
+        <button className="secondary-button" type="button" disabled={cloudMode && !cloud.shop} onClick={(event) => openSheet({ kind: 'settings' }, event.currentTarget)}>
           設定
         </button>
       </header>
@@ -427,10 +448,10 @@ export function App() {
             </div>
             <TournamentSoundSettings sound={settingsDraft.sound}
               onChange={(sound) => setSettingsDraft({ ...settingsDraft, sound })} />
-            {settingsError && <p className="form-note form-error" role="alert">設定を保存できませんでした。ブラウザーの保存設定を確認してください。</p>}
+            {settingsError && <p className="form-note form-error" role="alert">{settingsError}</p>}
             <div className="dialog-actions">
               <button className="secondary-button" type="button" onClick={closeSheet}>キャンセル</button>
-              <button className="primary-button" type="submit">保存</button>
+              <button className="primary-button" type="submit" disabled={customerSaving}>保存</button>
             </div>
           </form>
         </Dialog>
@@ -471,7 +492,8 @@ export function App() {
             balance={selectedCustomer.balance}
             chipName={chipName}
             pending={customerSaving}
-            error={customerError}
+            offline={customerStore.loadFailed}
+            error={customerError || (customerStore.loadFailed ? '接続を確認してください' : '')}
             onCancel={() => returnFromKeypad(customerSheet, chipDirection)}
             onConfirm={(amount) => void changeChips(selectedCustomer.id, customerSheet, chipDirection, amount)}
           />

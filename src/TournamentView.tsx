@@ -10,6 +10,7 @@ import {
 import type { TournamentLevel, TournamentPreset } from './tournaments';
 import type { useTournament } from './useTournament';
 import { useValueMotion } from './useValueMotion';
+import { staleMessage } from './shop';
 import './tournament.css';
 
 type ClockStatus = 'ready' | 'running' | 'paused' | 'ended';
@@ -101,7 +102,7 @@ function TournamentStructure({ preset, current }: { preset: TournamentPreset; cu
   );
 }
 
-export function TournamentView({ chipName, data, update }: { chipName: string } & ReturnType<typeof useTournament>) {
+export function TournamentView({ chipName, data, update, cloud }: { chipName: string } & ReturnType<typeof useTournament>) {
   const [now, setNow] = useState(Date.now);
   const [sheet, setSheet] = useState<'presets' | 'end' | null>(null);
   const [error, setError] = useState('');
@@ -150,7 +151,18 @@ export function TournamentView({ chipName, data, update }: { chipName: string } 
     }));
   }
 
-  function savePreset(draft: TournamentPreset) {
+  async function savePreset(draft: TournamentPreset, original: TournamentPreset | null) {
+    if (cloud) {
+      if (active) return '進行中はプリセットを変更できません';
+      if (original && JSON.stringify(original) !== JSON.stringify(data.presets.find(p => p.id === draft.id))) return staleMessage;
+      const saved = draft.id ? draft : { ...draft, id: data.presets.at(-1)!.id + 1 };
+      try {
+        const result = await cloud.send({ kind: 'preset', preset: saved });
+        return update(current => ({ ...current, presets: result.presets, selectedId: saved.id }));
+      } catch (error) {
+        return error instanceof Error ? error.message : '保存できませんでした';
+      }
+    }
     return update((current, timestamp) => {
       if (tournamentActive(projectTournament(current.run, timestamp))) return '進行中はプリセットを変更できません';
       const existing = current.presets.find(({ id }) => id === draft.id);
@@ -212,7 +224,7 @@ export function TournamentView({ chipName, data, update }: { chipName: string } 
     <div className="tournament-view">
       <div className="page-heading">
         <h1 id="page-title">トナメ</h1>
-        <button className="secondary-button" type="button" disabled={active} onClick={() => {
+        <button className="secondary-button" type="button" disabled={active || (cloud && (!cloud.shop || cloud.loadFailed))} onClick={() => {
           setError('');
           setSheet('presets');
         }}>プリセット</button>
