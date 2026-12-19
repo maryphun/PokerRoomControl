@@ -485,6 +485,15 @@ button.record-row:active { background: var(--secondary-pressed); }
 .nav-button:focus-visible { outline-offset: -3px; }
 .nav-button[aria-current] { color: #153e31; font-weight: 700; }
 
+@media (prefers-reduced-motion: no-preference) {
+  .nav-icon, .chip-key, .history-days button, .report-month-button::after {
+    transition: scale var(--motion-feedback) var(--motion-ease-out);
+  }
+  .nav-button:active .nav-icon,
+  .report-month-button:enabled:active::after { scale: .88; }
+  .chip-key:enabled:active, .history-days button:active { scale: .96; }
+}
+
 .dialog {
   --dialog-gutter: 24px;
   --dialog-olive: 120 131 84;
@@ -558,9 +567,9 @@ button.record-row:active { background: var(--secondary-pressed); }
   border-radius: inherit;
   background: var(--sage);
   transform-origin: left;
-  animation: mark-registration var(--motion-travel) var(--motion-ease-out);
+  animation: draw-mark var(--motion-travel) var(--motion-ease-out);
 }
-@keyframes mark-registration {
+@keyframes draw-mark {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
@@ -919,6 +928,28 @@ button.record-row:active { background: var(--secondary-pressed); }
   font-size: 1.125rem;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+}
+.chip-confirmation-balance strong {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  color: #22613e;
+}
+.chip-confirmation-balance strong[data-direction="remove"] { color: #963e29; }
+.chip-confirmation-balance strong::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: .55;
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chip-confirmation-balance strong::after {
+    animation: draw-mark var(--motion-travel) var(--motion-ease-out);
+  }
 }
 .chip-confirmation-actions { text-align: center; }
 .chip-confirmation-actions .primary-button { min-width: 72px; }

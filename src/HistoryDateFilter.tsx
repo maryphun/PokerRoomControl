@@ -2,11 +2,13 @@ import { useRef, useState } from 'react';
 import { Dialog } from './Dialog';
 import { shiftMonth } from './reports';
 import { saleDateLabel, saleDay } from './sales';
+import { useValueMotion } from './useValueMotion';
 
 export function HistoryDateFilter({ date, onChange }: { date: string; onChange: (day: string) => void }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [month, setMonth] = useState<string | null>(null);
   const today = saleDay();
+  const monthLabel = useValueMotion<HTMLSpanElement>(month, 'x');
 
   function open() {
     trigger.current?.focus({ preventScroll: true });
@@ -48,7 +50,7 @@ export function HistoryDateFilter({ date, onChange }: { date: string; onChange: 
           <div className="report-month">
             <button type="button" className="secondary-button report-month-button" aria-label="前の月"
               onClick={() => setMonth(shiftMonth(month, -1))} />
-            <span role="status">{year}年{monthNumber}月</span>
+            <span ref={monthLabel} role="status">{year}年{monthNumber}月</span>
             <button type="button" className="secondary-button report-month-button" aria-label="次の月"
               onClick={() => setMonth(shiftMonth(month, 1))} />
           </div>

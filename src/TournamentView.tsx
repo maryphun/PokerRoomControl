@@ -9,6 +9,7 @@ import {
 } from './tournaments';
 import type { TournamentLevel, TournamentPreset } from './tournaments';
 import type { useTournament } from './useTournament';
+import { useValueMotion } from './useValueMotion';
 import './tournament.css';
 
 type ClockStatus = 'ready' | 'running' | 'paused' | 'ended';
@@ -36,6 +37,7 @@ function TournamentClock({ status, preset, index, time, expanded, toggle, expand
   error: string;
 }) {
   const level = preset.levels[index];
+  const blindValue = useValueMotion<HTMLElement>(index, 'y');
   const blinds = preset.levels.filter(level => level.kind === 'blind');
   const blindIndex = preset.levels.slice(0, index + 1).filter(({ kind }) => kind === 'blind').length;
   const nextBlind = status === 'ended' ? undefined : blinds[blindIndex];
@@ -51,7 +53,7 @@ function TournamentClock({ status, preset, index, time, expanded, toggle, expand
         <div className="tournament-time" role="timer" aria-label="残り時間">{time}</div>
         <div className="tournament-blinds">
           {level.kind === 'blind' && <span>ブラインド</span>}
-          <strong>{level.kind === 'blind' ? blindText(level) : '休憩'}</strong>
+          <strong ref={blindValue}>{level.kind === 'blind' ? blindText(level) : '休憩'}</strong>
         </div>
         {level.kind === 'blind' && (
           <p className="tournament-ante">アンティ <strong>{formatBalance.format(level.ante)}</strong></p>

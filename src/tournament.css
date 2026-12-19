@@ -47,6 +47,9 @@
 }
 .tournament-clock[data-state="running"] .tournament-clock-header { background: var(--sage); color: var(--ink); }
 .tournament-clock[data-state="ended"] .tournament-clock-header { background: var(--control-fill); color: var(--muted); }
+.tournament-clock-header, .tournament-time {
+  transition: background-color var(--motion-feedback) ease-out, color var(--motion-feedback) ease-out;
+}
 .tournament-clock-face { padding: 16px 10px 15px; text-align: center; }
 .tournament-time {
   color: var(--clock-pine);

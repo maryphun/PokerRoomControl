@@ -6,6 +6,7 @@ import { aggregateReport, firstReportDay, previousMonthComparison, reportPeriod,
 import type { ReportMetric } from './reports';
 import { saleDay, yen } from './sales';
 import type { SalesLedger } from './sales';
+import { useValueMotion } from './useValueMotion';
 
 const metrics: { id: ReportMetric; label: string; unit?: 'people' | 'chips' }[] = [
   { id: 'visitors', label: '来店客数', unit: 'people' },
@@ -43,6 +44,7 @@ export function ReportsView({ customers, sales, chipName, loadFailed, retry }: {
   const focusAfterMove = useRef<HTMLButtonElement | null>(null);
   const currentMonth = today.slice(0, 7);
   const month = selectedMonth ?? currentMonth;
+  const monthLabel = useValueMotion<HTMLSpanElement>(month, 'x');
   const firstDay = useMemo(() => firstReportDay(customers, sales), [customers, sales]);
   const earliestMonth = firstDay?.slice(0, 7) ?? currentMonth;
   const previousMonth = shiftMonth(month, -1);
@@ -82,7 +84,7 @@ export function ReportsView({ customers, sales, chipName, loadFailed, retry }: {
     <>
       <div className="report-month" role="group" aria-label="表示する月">
         <button ref={previousButton} className="secondary-button report-month-button" type="button" aria-label="前の月" disabled={month <= earliestMonth} onClick={() => move(-1)} />
-        <span role="status">{year}年{monthNumber}月</span>
+        <span ref={monthLabel} role="status">{year}年{monthNumber}月</span>
         <button ref={nextButton} className="secondary-button report-month-button" type="button" aria-label="次の月" disabled={month >= currentMonth} onClick={() => move(1)} />
       </div>
       <LedgerPane label="月別集計" resetKey={month} busy={loading}>

@@ -477,7 +477,10 @@ export function App() {
           variant="chip-confirmation"
         >
           <p className="chip-confirmation-balance" id={chipResultId}>
-            {formatBalance.format(customerSheet.chipResult.before)} → {formatBalance.format(customerSheet.chipResult.after)} {chipName}
+            {formatBalance.format(customerSheet.chipResult.before)} →{' '}
+            <strong data-direction={customerSheet.chipResult.after > customerSheet.chipResult.before ? 'add' : 'remove'}>
+              {formatBalance.format(customerSheet.chipResult.after)}
+            </strong>{' '}{chipName}
           </p>
           <div className="chip-confirmation-actions">
             <button
@@ -495,7 +498,7 @@ export function App() {
         <Dialog
           title={`${selectedCustomer.nickname}さん`}
           onClose={closeSheet}
-          handoff={customerSheet.registered}
+          handoff={customerSheet.registered || !!customerSheet.chipFocus}
           code={customerCode(selectedCustomer.id)}
           variant="record-detail-dialog"
         >
