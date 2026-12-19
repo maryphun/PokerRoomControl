@@ -1,8 +1,9 @@
 :root {
   font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
   color: #075540;
-  background: #faf8f1;
+  background: var(--status-bar);
   font-synthesis: none;
+  --status-bar: #e2e5cd;
   --paper: #faf8f1;
   --ink: #075540;
   --muted: #59605e;
@@ -42,6 +43,8 @@ h1, h2, p { margin: 0; }
   min-height: 100dvh;
   isolation: isolate;
   position: relative;
+  background: var(--paper);
+  border-top: env(safe-area-inset-top, 0px) solid var(--status-bar);
   padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
 }
 .app[data-ledger-view] {
@@ -75,7 +78,7 @@ h1, h2, p { margin: 0; }
 }
 
 .shop-header {
-  padding-top: max(22px, env(safe-area-inset-top, 0px));
+  padding-top: 22px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -371,7 +374,6 @@ h1 { font-size: 1.7rem; }
   white-space: nowrap;
 }
 .nav-icon { flex: none; width: 20px; height: 20px; margin-block: 2px; }
-.nav-button:active { background: var(--press-overlay); }
 .nav-button:focus-visible { outline-offset: -3px; }
 .nav-button[aria-current] { color: #153e31; font-weight: 700; }
 
@@ -854,7 +856,7 @@ h1 { font-size: 1.7rem; }
 }
 
 @media (orientation: landscape) and (max-height: 480px) {
-  .app[data-ledger-view] .shop-header { padding-top: max(6px, env(safe-area-inset-top, 0px)); }
+  .app[data-ledger-view] .shop-header { padding-top: 6px; }
   .app[data-ledger-view] .main { padding-top: 6px; }
   .app[data-ledger-view="customers"] .main {
     display: grid;
