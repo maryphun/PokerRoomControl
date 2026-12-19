@@ -36,6 +36,8 @@ const tabs = [
   },
 ] as const;
 
+const visibleTabs = tabs.filter((item) => item.id !== 'sales');
+
 const settingsKey = demoMode ? 'poker-room-control.settings.demo' : 'poker-room-control.settings';
 const legacyChipNameKey = 'poker-room-control.chip-name';
 const defaultSettings = { shopName: '店舗名', chipName: 'チップ' };
@@ -105,7 +107,7 @@ export function App() {
   const visitMessageId = useId();
   const chipResultId = useId();
 
-  const activeIndex = tabs.findIndex((item) => item.id === tab);
+  const activeIndex = visibleTabs.findIndex((item) => item.id === tab);
   const nextId = (customers.at(-1)?.id ?? -1) + 1;
   const matches = customers.filter((customer) => matchesCustomer(customer, query));
   const visibleCustomers = visitingOnly ? matches.filter((customer) => customer.visiting) : matches;
@@ -236,7 +238,7 @@ export function App() {
 
       <main className="page-width main" id="main-content" aria-labelledby="page-title">
         {tab !== 'sales' && tab !== 'tournaments' && <div className="page-heading">
-          <h1 id="page-title">{tabs[activeIndex].label}</h1>
+          <h1 id="page-title">{visibleTabs[activeIndex].label}</h1>
           {tab === 'customers' && (
             <button className="primary-button" type="button" disabled={!customerStore.ledger || customerStore.loadFailed || customerSaving} onClick={(event) => openSheet({ kind: 'register' }, event.currentTarget)}>
               新規登録
@@ -335,9 +337,9 @@ export function App() {
           <span
             className="nav-highlight"
             aria-hidden="true"
-            style={{ transform: `translateX(${activeIndex * 100}%)` }}
+            style={{ width: `${100 / visibleTabs.length}%`, transform: `translateX(${activeIndex * 100}%)` }}
           />
-          {tabs.map((item) => (
+          {visibleTabs.map((item) => (
             <button
               className="nav-button"
               key={item.id}
