@@ -65,11 +65,16 @@ h1, h2, p { margin: 0; }
 .app::before, .app::after {
   content: "";
   position: absolute;
-  z-index: -1;
   pointer-events: none;
 }
-.app::before { inset: var(--header-end) 0 0; background: var(--paper); }
+.app::before {
+  z-index: -1;
+  inset: 0;
+  /* Fade both the flowers and their yellow backing into the page. */
+  background: linear-gradient(transparent calc(var(--header-end) - 124px), var(--paper) calc(var(--header-end) - 12px));
+}
 .app::after {
+  z-index: -2;
   inset: 0 0 auto;
   height: var(--header-end);
   --flower-width: 385px;
