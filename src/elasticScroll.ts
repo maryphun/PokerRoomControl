@@ -93,8 +93,7 @@ export function attachElasticScroll(viewport: HTMLElement, thumb: HTMLElement) {
     const top = viewport.scrollTop;
     const max = viewport.scrollHeight - viewport.clientHeight;
     const now = performance.now();
-    const delta = lastTop - top;
-    const elapsed = now - lastTime;
+    const velocity = (lastTop - top) / Math.max(8, now - lastTime);
     lastTop = top;
     lastTime = now;
     impact = 0;
@@ -103,8 +102,8 @@ export function attachElasticScroll(viewport: HTMLElement, thumb: HTMLElement) {
       return;
     }
     // A flick can hit the edge just before or just after touchend.
-    if (!pull && !springs.length && elapsed < 150 && Math.abs(delta) > 1) {
-      impact = Math.sign(delta) * Math.min(95, Math.abs(delta) * 46 / Math.max(8, elapsed));
+    if (!pull && !springs.length && Math.abs(velocity) > .08) {
+      impact = Math.max(-95, Math.min(95, velocity * 46));
       if (lastY === null) release();
     }
   }
