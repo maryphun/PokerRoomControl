@@ -273,7 +273,7 @@ export function App() {
 
             {!sheet && customerError && <p className="form-note form-error" role="alert">{customerError}</p>}
 
-            <LedgerPane label="お客様一覧" resetKey={`${visitingOnly}:${query}`} busy={!customerStore.ledger && !customerStore.loadFailed}>
+            <LedgerPane elastic label="お客様一覧" resetKey={`${visitingOnly}:${query}`} busy={!customerStore.ledger && !customerStore.loadFailed}>
               {customerStore.loadFailed && (
                 <div className="sales-status" role="alert">
                   <p>お客様の記録を読み込めませんでした</p>
