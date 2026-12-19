@@ -1,9 +1,8 @@
 :root {
   font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
   color: #075540;
-  background: var(--status-bar);
+  background: var(--paper);
   font-synthesis: none;
-  --status-bar: #105C48;
   --paper: #faf8f1;
   --ink: #075540;
   --muted: #59605e;
@@ -44,7 +43,8 @@ h1, h2, p { margin: 0; }
   isolation: isolate;
   position: relative;
   background: var(--paper);
-  border-top: env(safe-area-inset-top, 0px) solid var(--status-bar);
+  --safe-top: env(safe-area-inset-top, 0px);
+  padding-top: var(--safe-top);
   padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
 }
 .app[data-ledger-view] {
@@ -60,16 +60,14 @@ h1, h2, p { margin: 0; }
 .app[data-ledger-view] .main > :not(.ledger-pane) { flex-shrink: 0; }
 
 .app::before {
-  --wallpaper-wash: .14;
   content: "";
   position: absolute;
   inset: 0 0 auto;
-  height: 245px;
+  height: calc(245px + var(--safe-top));
   z-index: -1;
   pointer-events: none;
-  background:
-    linear-gradient(to bottom, rgba(250, 248, 241, var(--wallpaper-wash)), rgba(250, 248, 241, .42) 43%, var(--paper) 100%),
-    url("/flower-pattern.png") center top / 385px auto repeat;
+  background: url("/flower-pattern.png") center top / 385px auto repeat;
+  opacity: .52;
 }
 
 .page-width {
@@ -835,7 +833,7 @@ h1 { font-size: 1.7rem; }
 }
 
 @media (min-width: 700px) {
-  .app::before { --wallpaper-wash: .34; height: 265px; background-size: auto, 450px auto; }
+  .app::before { height: calc(265px + var(--safe-top)); background-size: 450px auto; opacity: .44; }
   .shop-header { padding-top: 30px; }
   .main { padding-top: 24px; }
   .record-row { min-height: 62px; }
