@@ -23,7 +23,7 @@ export function readSound(value: { id?: unknown; volume?: unknown } | null | und
 // Web Audio gives the app its own volume control on iPhone.
 let context: AudioContext | undefined;
 const buffers = new Map<SoundId, Promise<AudioBuffer>>();
-const soundUrl = (id: SoundId) => `${import.meta.env.BASE_URL}sounds/${id}.mp3`;
+const soundUrl = (id: SoundId) => `./sounds/${id}.mp3`;
 
 function load(audio: AudioContext, id: SoundId) {
   let buffer = buffers.get(id);
