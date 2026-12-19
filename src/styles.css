@@ -1,5 +1,43 @@
+@font-face {
+  font-family: "DotGothic16";
+  src: url("/fonts/dotgothic16.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "M PLUS U";
+  src: url("/fonts/m-plus-u.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Potta One";
+  src: url("/fonts/potta-one.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Yuji Boku";
+  src: url("/fonts/yuji-boku.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Yusei Magic";
+  src: url("/fonts/yusei-magic.woff2") format("woff2");
+  font-display: swap;
+}
+
+.app[data-font="DotGothic16"] { --app-font: "DotGothic16"; }
+.app[data-font="M PLUS U"] { --app-font: "M PLUS U"; }
+.app[data-font="Potta One"] { --app-font: "Potta One"; }
+.app[data-font="Yuji Boku"] { --app-font: "Yuji Boku"; }
+.app[data-font="Yusei Magic"] { --app-font: "Yusei Magic"; }
+
 :root {
-  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
+  --system-font: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", Meiryo;
+  font-family: var(--system-font), sans-serif;
   color: #075540;
   background: var(--header-paper);
   font-synthesis: none;
@@ -40,6 +78,7 @@ button:focus-visible, input:focus-visible {
 h1, h2, p { margin: 0; }
 
 .app {
+  font-family: var(--app-font, var(--system-font)), sans-serif;
   min-height: 100vh;
   min-height: 100dvh;
   isolation: isolate;
@@ -102,7 +141,7 @@ h1, h2, p { margin: 0; }
 }
 
 .shop-name, h1, .dialog h2 {
-  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif;
+  font-family: var(--app-font, "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP"), serif;
   line-height: 1.3;
   font-weight: 700;
 }
@@ -119,7 +158,7 @@ h1, h2, p { margin: 0; }
   border-radius: 4px;
   background: var(--total-fill);
   color: var(--total-label);
-  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
+  font-family: var(--app-font, var(--system-font)), sans-serif;
   font-size: .6875rem;
   font-weight: 600;
   vertical-align: middle;
@@ -174,7 +213,7 @@ h1 { font-size: 1.7rem; }
   bottom: -3px;
   rotate: 45deg;
 }
-.search input { width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; }
+.search input { width: 100%; min-width: 0; min-height: 44px; padding: 0; border: 0; background: transparent; }
 .search input::placeholder { color: var(--muted); opacity: 1; }
 .search input:focus-visible { outline: none; }
 .search input::-webkit-search-decoration { -webkit-appearance: none; }
@@ -251,6 +290,17 @@ h1 { font-size: 1.7rem; }
 .record-list li { border-bottom: 1px solid var(--rule); }
 .record-list--outlined { display: grid; gap: 8px; margin-top: 0; }
 .record-list--outlined > li { min-width: 0; border: 1px solid #c6ccba; border-radius: 12px; }
+.history-filter { display: flex; align-items: center; gap: 6px; }
+.history-filter .sales-date { padding-inline: 12px; }
+.history-filter button { display: grid; place-items: center; }
+.history-list > li { border: 0; }
+.history-day { margin: 8px 0; color: var(--header-ink); font-size: .875rem; font-weight: 600; }
+.history-list > li:first-child .history-day { margin-top: 0; }
+.history-list .record-row { border: 1px solid #c6ccba; }
+.history-amount { display: grid; min-width: 0; text-align: end; gap: 4px; overflow-wrap: anywhere; }
+.history-amount .record-amount { color: #22613e; font-size: 1.125rem; line-height: 1.3; }
+.history-amount .record-amount[data-withdrawal] { color: #963e29; }
+.history-amount small { font-size: .75rem; font-weight: 500; }
 .record-row {
   min-height: 56px;
   width: 100%;
@@ -264,7 +314,7 @@ h1 { font-size: 1.7rem; }
   text-align: left;
 }
 .record-row:focus-visible { outline-offset: -2px; }
-.record-row:active { background: var(--secondary-pressed); }
+button.record-row:active { background: var(--secondary-pressed); }
 .record-list--outlined .record-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) fit-content(58%);
@@ -273,7 +323,7 @@ h1 { font-size: 1.7rem; }
   border-radius: 11px;
   background: #fffdf8;
 }
-.record-list--outlined .record-row:active { background: var(--secondary-fill); }
+.record-list--outlined button.record-row:active { background: var(--secondary-fill); }
 .record-identity { min-width: 0; display: grid; gap: 4px; }
 .record-name { font-size: 1.125rem; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
 .honorific { font-size: .5em; color: var(--muted); font-weight: 500; margin-inline-start: .22em; }
@@ -372,6 +422,10 @@ h1 { font-size: 1.7rem; }
   background: #efcf75;
 }
 .nav-button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -515,7 +569,7 @@ h1 { font-size: 1.7rem; }
 }
 .sales-date:active { background: var(--secondary-pressed); }
 .sales-date:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 3px; }
-.sales-date input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.sales-date input { position: absolute; inset: 0; width: 100%; min-width: 0; height: 100%; margin: 0; opacity: 0; cursor: inherit; font-size: 1rem; }
 .sales-date input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; cursor: inherit; }
 .sales-calendar {
   height: 14px;
@@ -688,7 +742,7 @@ h1 { font-size: 1.7rem; }
   font-size: .875rem;
 }
 .settings-field + .settings-field { border-top: 1px solid var(--rule); }
-.settings-field input { background: var(--paper); font-size: 1rem; }
+.settings-field :is(input, select) { background: var(--paper); font-size: 1rem; }
 .settings-category-link {
   display: flex;
   align-items: center;
@@ -726,6 +780,21 @@ h1 { font-size: 1.7rem; }
 .sound-volume { grid-template-columns: auto minmax(0, 1fr) 3.25em; border-top: 1px solid var(--rule); }
 .sound-volume input { width: 100%; min-width: 0; height: 44px; margin: 0; accent-color: var(--ink); }
 .sound-volume span { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 374px) {
+  .settings-dialog { --dialog-gutter: 12px; }
+  .settings-field { padding-inline: 8px; grid-template-columns: 4rem minmax(0, 1fr); }
+  .settings-field select, .sound-choice select { padding-inline: 6px; }
+  .sound-choice, .sound-volume { padding-inline: 8px; gap: 6px; }
+  .sound-choice button { padding-inline: 8px; }
+}
+@media (max-height: 630px) {
+  .settings-dialog { padding-block: 6px 12px; }
+  .settings-dialog .dialog-heading { padding-block: 8px; }
+  .settings-form { padding-top: 0; }
+  .settings-field, .sound-choice, .sound-volume { padding-block: 5px; }
+  .sound-settings h3 { margin: 8px 0 4px; }
+  .settings-form .dialog-actions { margin-top: 10px; }
+}
 .chip-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -859,6 +928,10 @@ h1 { font-size: 1.7rem; }
 }
 
 @media (any-pointer: coarse), (max-width: 768px) {
+  html, body, #root, .app, .main, .dialog, .ledger-scroll, .tournament-editor-scroll, .tournament-preset-items {
+    touch-action: manipulation;
+    touch-action: pan-x pan-y;
+  }
   html, body {
     overflow: hidden;
     overscroll-behavior-y: none;

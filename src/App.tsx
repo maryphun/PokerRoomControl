@@ -1,6 +1,9 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ChipKeypad } from './ChipKeypad';
+import { ChipHistory } from './ChipHistory';
+import { CustomerSearch } from './CustomerSearch';
+import { TabButton } from './TabButton';
 import { LedgerPane } from './LedgerPane';
 import { ReportsView } from './ReportsView';
 import { Dialog } from './Dialog';
@@ -22,6 +25,11 @@ const tabs = [
     id: 'customers',
     label: 'お客様',
     icon: <><circle cx="9" cy="7" r="3" /><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m2-16a3 3 0 0 1 0 6m4 10v-2a4 4 0 0 0-3-3.9" /></>,
+  },
+  {
+    id: 'history',
+    label: '履歴',
+    icon: <path d="M3 4v5h5M3.5 9a9 9 0 1 1 0 6M12 7v5l3.5 2" />,
   },
   {
     id: 'sales',
@@ -46,7 +54,9 @@ const visibleTabs = tabs.filter((item) => salesEnabled || item.id !== 'sales');
 const settingsKey = demoMode ? 'poker-room-control.settings.demo' : 'poker-room-control.settings';
 const tournamentKey = demoMode ? 'poker-room-control.tournaments.demo' : 'poker-room-control.tournaments';
 const legacyChipNameKey = 'poker-room-control.chip-name';
-const defaultSettings = { shopName: '店舗名', chipName: 'チップ', sound: defaultSound };
+const fonts = ['標準', 'DotGothic16', 'M PLUS U', 'Potta One', 'Yuji Boku', 'Yusei Magic'];
+const readFont = (value: unknown) => fonts.find(font => font === value) ?? fonts[0];
+const defaultSettings = { shopName: '店舗名', chipName: 'チップ', sound: defaultSound, font: fonts[0] };
 type TabId = (typeof tabs)[number]['id'];
 type CustomerSheet = {
   kind: 'customer';
@@ -64,7 +74,7 @@ function loadSettings() {
     const stored = localStorage.getItem(settingsKey);
     const saved = stored ? JSON.parse(stored) : null;
     if (typeof saved?.shopName === 'string' && typeof saved?.chipName === 'string') {
-      return { shopName: saved.shopName, chipName: saved.chipName, sound: readSound(saved.sound) };
+      return { shopName: saved.shopName, chipName: saved.chipName, sound: readSound(saved.sound), font: readFont(saved.font) };
     }
   } catch {
     // A missing or unreadable settings record can still use the previous name.
@@ -94,13 +104,15 @@ export function App() {
   );
   const customerStore = useBrowserLedger(activeCustomerRepository, activeCustomerStorageName);
   const customers = customerStore.ledger?.customers ?? [];
-  const [{ shopName, chipName, sound }, setSettings] = useState(loadSettings);
+  const [settings, setSettings] = useState(loadSettings);
+  const { shopName, chipName, sound } = settings;
   const tournament = useTournament(tournamentKey, sound);
   const [settingsDraft, setSettingsDraft] = useState(defaultSettings);
   const salesStore = useSalesLedger();
   const [query, setQuery] = useState('');
   const [visitingOnly, setVisitingOnly] = useState(false);
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  const font = sheet?.kind === 'settings' ? settingsDraft.font : settings.font;
   const [draftNickname, setDraftNickname] = useState('');
   const [settingsError, setSettingsError] = useState(false);
   const [settingsSaved, setSettingsSaved] = useState(false);
@@ -153,7 +165,7 @@ export function App() {
     setSettingsSaved(false);
     setLastVisit(null);
     setCustomerError('');
-    if (next.kind === 'settings') setSettingsDraft({ shopName, chipName, sound });
+    if (next.kind === 'settings') setSettingsDraft(settings);
     setSheet(next);
   }
 
@@ -196,7 +208,7 @@ export function App() {
     const unit = readRequiredText(event.currentTarget, 'chipName');
     if (!unit) return;
 
-    const next = { shopName: name, chipName: unit, sound: settingsDraft.sound };
+    const next = { ...settingsDraft, shopName: name, chipName: unit };
     try {
       localStorage.setItem(settingsKey, JSON.stringify(next));
     } catch {
@@ -239,7 +251,7 @@ export function App() {
   }
 
   return (
-    <div className="app" data-ledger-view={tab === 'tournaments' ? undefined : tab}>
+    <div className="app" data-font={font} data-ledger-view={tab === 'tournaments' ? undefined : tab}>
       <header className="shop-header page-width">
         <div className="shop-name">{shopName}{demoMode && <span className="demo-label">デモ</span>}</div>
         <button className="secondary-button" type="button" onClick={(event) => openSheet({ kind: 'settings' }, event.currentTarget)}>
@@ -248,7 +260,7 @@ export function App() {
       </header>
 
       <main key={tab} className="page-width main" id="main-content" aria-labelledby="page-title">
-        {tab !== 'sales' && tab !== 'tournaments' && <div className="page-heading">
+        {(tab === 'customers' || tab === 'reports') && <div className="page-heading">
           <h1 id="page-title">{visibleTabs[activeIndex].label}</h1>
           {tab === 'customers' && (
             <button className="primary-button" type="button" disabled={!customerStore.ledger || customerStore.loadFailed || customerSaving} onClick={(event) => openSheet({ kind: 'register' }, event.currentTarget)}>
@@ -260,16 +272,7 @@ export function App() {
 
         {tab === 'customers' ? (
           <>
-            <label className="search">
-              <span className="search-icon" aria-hidden="true" />
-              <input
-                aria-label="ニックネーム・顧客コードで検索"
-                type="search"
-                placeholder="検索"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </label>
+            <CustomerSearch query={query} onChange={setQuery} />
             <div className="filters" data-second={visitingOnly} role="group" aria-label="表示するお客様">
               <span className="filter-highlight" aria-hidden="true" />
               <button ref={allFilter} type="button" aria-pressed={!visitingOnly} onClick={() => setVisitingOnly(false)}>
@@ -327,6 +330,9 @@ export function App() {
               <span className="visually-hidden" role="status">{visibleCustomers.length}名</span>
             </LedgerPane>
           </>
+        ) : tab === 'history' ? (
+          <ChipHistory ledger={customerStore.ledger} chipName={chipName} loadFailed={customerStore.loadFailed}
+            retry={() => void customerStore.refresh()} />
         ) : tab === 'sales' ? <SalesView store={salesStore} /> : tab === 'reports' ? (
           <ReportsView
             customers={customerStore.ledger}
@@ -348,19 +354,13 @@ export function App() {
             style={{ width: `${100 / visibleTabs.length}%`, transform: `translateX(${activeIndex * 100}%)` }}
           />
           {visibleTabs.map((item) => (
-            <button
-              className="nav-button"
-              key={item.id}
-              type="button"
-              aria-current={item.id === tab ? 'page' : undefined}
-              onClick={() => setTab(item.id)}
-            >
+            <TabButton key={item.id} active={item.id === tab} onSelect={() => setTab(item.id)}>
               <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
                 {item.icon}
               </svg>
               <span>{item.label}</span>
-            </button>
+            </TabButton>
           ))}
         </div>
       </nav>
@@ -396,7 +396,7 @@ export function App() {
       )}
 
       {sheet?.kind === 'settings' && (
-        <Dialog title="設定" onClose={closeSheet} focusTitle={!sheet.fromCategories} handoff={sheet.fromCategories}>
+        <Dialog title="設定" variant="settings-dialog" onClose={closeSheet} focusTitle={!sheet.fromCategories} handoff={sheet.fromCategories}>
           <form className="settings-form" onSubmit={saveSettings}>
             <div className="settings-options">
               <label className="form-field settings-field">
@@ -420,6 +420,13 @@ export function App() {
                   required
                   onInput={(event) => event.currentTarget.setCustomValidity('')}
                 />
+              </label>
+              <label className="form-field settings-field">
+                フォント
+                <select name="font" value={settingsDraft.font}
+                  onChange={event => setSettingsDraft({ ...settingsDraft, font: readFont(event.currentTarget.value) })}>
+                  {fonts.map(name => <option key={name} value={name}>{name}</option>)}
+                </select>
               </label>
               {salesEnabled && <button
                 className="secondary-button settings-category-link"

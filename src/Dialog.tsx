@@ -9,7 +9,7 @@ export function Dialog({ title, onClose, children, handoff = false, focusTitle =
   focusTitle?: boolean;
   code?: string;
   variant?: 'record-detail-dialog' | 'visit-confirmation' | 'chip-dialog' | 'chip-confirmation'
-    | 'tournament-presets-dialog' | 'tournament-editor' | 'tournament-expanded';
+    | 'settings-dialog' | 'tournament-presets-dialog' | 'tournament-editor' | 'tournament-expanded';
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
