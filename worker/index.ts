@@ -24,15 +24,15 @@ function valid(value: unknown): value is ShopCommand {
   }
 }
 
-const headers = { 'Cache-Control': 'private, no-store' };
+const headers = { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' };
 const error = (status: number, message: string) => Response.json({ message }, { status, headers });
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    // Step 3 will replace this gate with verified staff credentials. Fail closed
-    // everywhere except an explicitly enabled, loopback-only local simulation.
-    if (String(env.LOCAL_ONLY) !== 'yes' || !['127.0.0.1', 'localhost'].includes(url.hostname)) {
+    // Public reads and writes require an explicit deployment setting.
+    const local = String(env.LOCAL_ONLY) === 'yes' && ['127.0.0.1', 'localhost'].includes(url.hostname);
+    if (!local && String(env.PUBLIC_ACCESS) !== 'on') {
       return error(403, 'スタッフ認証が必要です');
     }
     if (url.pathname !== '/api/shop') return error(404, '見つかりません');

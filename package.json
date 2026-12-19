@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build:cloud": "npm run typecheck && npm run check:worker && vite build --mode cloud --outDir dist-cloud",
+    "deploy:public": "npm run build:cloud && wrangler deploy --var PUBLIC_ACCESS:on",
+    "deploy:closed": "npm run build:cloud && wrangler deploy --var PUBLIC_ACCESS:off",
     "check:worker": "wrangler types worker/env.d.ts && tsc -p worker",
     "db:local": "wrangler d1 migrations apply DB --local",
     "dev:cloud": "npm run db:local && npm run build:cloud && wrangler dev --local --ip 127.0.0.1 --var LOCAL_ONLY:yes",
