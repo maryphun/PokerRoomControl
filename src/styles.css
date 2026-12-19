@@ -1,8 +1,10 @@
 :root {
   font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
   color: #075540;
-  background: var(--paper);
+  background: var(--header-paper);
   font-synthesis: none;
+  --header-paper: #fbf1ce;
+  --header-ink: #103f33;
   --paper: #faf8f1;
   --ink: #075540;
   --muted: #59605e;
@@ -26,7 +28,7 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; }
+body { margin: 0; background: var(--header-paper); }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; }
 button, input { -webkit-tap-highlight-color: transparent; }
@@ -42,8 +44,9 @@ h1, h2, p { margin: 0; }
   min-height: 100dvh;
   isolation: isolate;
   position: relative;
-  background: var(--paper);
+  background: var(--header-paper);
   --safe-top: env(safe-area-inset-top, 0px);
+  --header-end: calc(var(--header-height, 248px) + var(--safe-top));
   padding-top: var(--safe-top);
   padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
 }
@@ -59,19 +62,22 @@ h1, h2, p { margin: 0; }
 .app[data-ledger-view] .main { display: flex; flex-direction: column; }
 .app[data-ledger-view] .main > :not(.ledger-pane) { flex-shrink: 0; }
 
-.app::before {
-  --flower-width: 385px;
+.app::before, .app::after {
   content: "";
   position: absolute;
-  inset: 0 0 auto;
-  height: calc(245px + var(--safe-top));
   z-index: -1;
   pointer-events: none;
+}
+.app::before { inset: var(--header-end) 0 0; background: var(--paper); }
+.app::after {
+  inset: 0 0 auto;
+  height: var(--header-end);
+  --flower-width: 385px;
   /* Start at the first complete row of blooms in the 558px-wide tile. */
-  background: var(--paper) url("/flower-pattern.png") center calc(var(--flower-width) * -132 / 558) / var(--flower-width) auto repeat;
+  background: var(--header-paper) url("/flower-pattern.png") center calc(var(--flower-width) * -132 / 558) / var(--flower-width) auto repeat;
   background-blend-mode: multiply;
   mask: url("./flower-edge.svg") center top / var(--flower-width) auto repeat-x;
-  opacity: .52;
+  opacity: .48;
 }
 
 .page-width {
@@ -81,6 +87,9 @@ h1, h2, p { margin: 0; }
 
 .shop-header {
   padding-top: 22px;
+  color: var(--header-ink);
+  --secondary-fill: #d6e4ce;
+  --secondary-pressed: #b7ceb0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -837,7 +846,8 @@ h1 { font-size: 1.7rem; }
 }
 
 @media (min-width: 700px) {
-  .app::before { --flower-width: 450px; height: calc(265px + var(--safe-top)); opacity: .44; }
+  .app { --header-height: 265px; }
+  .app::after { --flower-width: 450px; opacity: .42; }
   .shop-header { padding-top: 30px; }
   .main { padding-top: 24px; }
   .record-row { min-height: 62px; }

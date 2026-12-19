@@ -25,7 +25,7 @@
 }
 .tournament-preset-bar select:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .tournament-preset-bar select:disabled { background: var(--control-fill); opacity: 1; }
-.tournament-preset-bar p { max-width: 14em; color: var(--muted); font-size: .8125rem; overflow-wrap: anywhere; text-align: end; }
+.tournament-preset-bar p { max-width: 14em; color: #384f3c; font-size: .8125rem; overflow-wrap: anywhere; text-align: end; }
 .tournament-preset-bar strong { margin-inline-start: 3px; color: var(--ink); font-size: 1rem; font-variant-numeric: tabular-nums; }
 
 .tournament-clock {
