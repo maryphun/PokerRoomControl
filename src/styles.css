@@ -60,13 +60,17 @@ h1, h2, p { margin: 0; }
 .app[data-ledger-view] .main > :not(.ledger-pane) { flex-shrink: 0; }
 
 .app::before {
+  --flower-width: 385px;
   content: "";
   position: absolute;
   inset: 0 0 auto;
   height: calc(245px + var(--safe-top));
   z-index: -1;
   pointer-events: none;
-  background: url("/flower-pattern.png") center top / 385px auto repeat;
+  /* Start at the first complete row of blooms in the 558px-wide tile. */
+  background: var(--paper) url("/flower-pattern.png") center calc(var(--flower-width) * -132 / 558) / var(--flower-width) auto repeat;
+  background-blend-mode: multiply;
+  mask: url("./flower-edge.svg") center top / var(--flower-width) auto repeat-x;
   opacity: .52;
 }
 
@@ -833,7 +837,7 @@ h1 { font-size: 1.7rem; }
 }
 
 @media (min-width: 700px) {
-  .app::before { height: calc(265px + var(--safe-top)); background-size: 450px auto; opacity: .44; }
+  .app::before { --flower-width: 450px; height: calc(265px + var(--safe-top)); opacity: .44; }
   .shop-header { padding-top: 30px; }
   .main { padding-top: 24px; }
   .record-row { min-height: 62px; }
