@@ -15,6 +15,7 @@ import { defaultSound, prepareSound, readSound } from './tournamentSound';
 import { useTournament } from './useTournament';
 import { useSalesLedger } from './useSalesLedger';
 import { useBrowserLedger } from './useBrowserLedger';
+import { useValueMotion } from './useValueMotion';
 import { updatedTab, useAppUpdates } from './useAppUpdates';
 import { activeCustomerRepository, activeCustomerStorageName, demoMode } from './demoLedgers';
 import { customerCode, CustomerRuleError, formatBalance, matchesCustomer, sameNickname } from './customers';
@@ -129,6 +130,7 @@ export function App() {
   const chipResultId = useId();
 
   const activeIndex = visibleTabs.findIndex((item) => item.id === tab);
+  const tabContent = useValueMotion<HTMLElement>(activeIndex, 'x');
   const nextId = (customers.at(-1)?.id ?? -1) + 1;
   const matches = customers.filter((customer) => matchesCustomer(customer, query));
   const visibleCustomers = visitingOnly ? matches.filter((customer) => customer.visiting) : matches;
@@ -247,7 +249,7 @@ export function App() {
         </button>
       </header>
 
-      <main key={tab} className="page-width main" id="main-content" aria-labelledby="page-title">
+      <main key={tab} ref={tabContent} className="page-width main" id="main-content" aria-labelledby="page-title">
         {(tab === 'customers' || tab === 'reports') && <div className="page-heading">
           <h1 id="page-title">{visibleTabs[activeIndex].label}</h1>
           {tab === 'customers' && (
