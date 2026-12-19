@@ -14,10 +14,26 @@ import { customerCode, CustomerRuleError, formatBalance, matchesCustomer, sameNi
 import type { ChipDirection, CustomerCommand } from './customers';
 
 const tabs = [
-  { id: 'customers', label: 'お客様' },
-  { id: 'sales', label: '売上' },
-  { id: 'tournaments', label: 'トナメ' },
-  { id: 'reports', label: '報告' },
+  {
+    id: 'customers',
+    label: 'お客様',
+    icon: <><circle cx="9" cy="7" r="3" /><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m2-16a3 3 0 0 1 0 6m4 10v-2a4 4 0 0 0-3-3.9" /></>,
+  },
+  {
+    id: 'sales',
+    label: '売上',
+    icon: <path d="M5 3l2 1.5L9.5 3 12 4.5 14.5 3 17 4.5 19 3v18l-2-1.5-2.5 1.5-2.5-1.5L9.5 21 7 19.5 5 21V3Zm4 6h6m-6 4h6m-6 4h3" />,
+  },
+  {
+    id: 'tournaments',
+    label: 'トナメ',
+    icon: <path d="M7 4h10v6a5 5 0 0 1-10 0V4Zm0 2H4v2a3 3 0 0 0 3 3m10-5h3v2a3 3 0 0 1-3 3m-5 4v5m-4 0h8" />,
+  },
+  {
+    id: 'reports',
+    label: '報告',
+    icon: <path d="M4 4v16h16M9 15v-4m5 4V7m5 8V4" />,
+  },
 ] as const;
 
 const settingsKey = demoMode ? 'poker-room-control.settings.demo' : 'poker-room-control.settings';
@@ -329,7 +345,11 @@ export function App() {
               aria-current={item.id === tab ? 'page' : undefined}
               onClick={() => setTab(item.id)}
             >
-              {item.label}
+              <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                {item.icon}
+              </svg>
+              <span>{item.label}</span>
             </button>
           ))}
         </div>
