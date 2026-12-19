@@ -7,6 +7,9 @@ import { Dialog } from './Dialog';
 import { SalesCategories } from './SalesCategories';
 import { SalesView } from './SalesView';
 import { TournamentView } from './TournamentView';
+import { TournamentSoundSettings } from './TournamentSoundSettings';
+import { defaultSound, prepareSound, readSound } from './tournamentSound';
+import { useTournament } from './useTournament';
 import { useSalesLedger } from './useSalesLedger';
 import { useBrowserLedger } from './useBrowserLedger';
 import { updatedTab, useAppUpdates } from './useAppUpdates';
@@ -37,11 +40,13 @@ const tabs = [
   },
 ] as const;
 
-const visibleTabs = tabs.filter((item) => item.id !== 'sales');
+const salesEnabled = false;
+const visibleTabs = tabs.filter((item) => salesEnabled || item.id !== 'sales');
 
 const settingsKey = demoMode ? 'poker-room-control.settings.demo' : 'poker-room-control.settings';
+const tournamentKey = demoMode ? 'poker-room-control.tournaments.demo' : 'poker-room-control.tournaments';
 const legacyChipNameKey = 'poker-room-control.chip-name';
-const defaultSettings = { shopName: '店舗名', chipName: 'チップ' };
+const defaultSettings = { shopName: '店舗名', chipName: 'チップ', sound: defaultSound };
 type TabId = (typeof tabs)[number]['id'];
 type CustomerSheet = {
   kind: 'customer';
@@ -59,7 +64,7 @@ function loadSettings() {
     const stored = localStorage.getItem(settingsKey);
     const saved = stored ? JSON.parse(stored) : null;
     if (typeof saved?.shopName === 'string' && typeof saved?.chipName === 'string') {
-      return { shopName: saved.shopName, chipName: saved.chipName };
+      return { shopName: saved.shopName, chipName: saved.chipName, sound: readSound(saved.sound) };
     }
   } catch {
     // A missing or unreadable settings record can still use the previous name.
@@ -89,7 +94,8 @@ export function App() {
   );
   const customerStore = useBrowserLedger(activeCustomerRepository, activeCustomerStorageName);
   const customers = customerStore.ledger?.customers ?? [];
-  const [{ shopName, chipName }, setSettings] = useState(loadSettings);
+  const [{ shopName, chipName, sound }, setSettings] = useState(loadSettings);
+  const tournament = useTournament(tournamentKey, sound);
   const [settingsDraft, setSettingsDraft] = useState(defaultSettings);
   const salesStore = useSalesLedger();
   const [query, setQuery] = useState('');
@@ -147,7 +153,7 @@ export function App() {
     setSettingsSaved(false);
     setLastVisit(null);
     setCustomerError('');
-    if (next.kind === 'settings') setSettingsDraft({ shopName, chipName });
+    if (next.kind === 'settings') setSettingsDraft({ shopName, chipName, sound });
     setSheet(next);
   }
 
@@ -190,13 +196,14 @@ export function App() {
     const unit = readRequiredText(event.currentTarget, 'chipName');
     if (!unit) return;
 
-    const next = { shopName: name, chipName: unit };
+    const next = { shopName: name, chipName: unit, sound: settingsDraft.sound };
     try {
       localStorage.setItem(settingsKey, JSON.stringify(next));
     } catch {
       setSettingsError(true);
       return;
     }
+    if (tournament.data.run?.status === 'running') prepareSound(next.sound);
     setSettings(next);
     setSettingsSaved(true);
     closeSheet();
@@ -329,10 +336,7 @@ export function App() {
             retry={() => { void customerStore.refresh(); void salesStore.refresh(); }}
           />
         ) : (
-          <TournamentView
-            chipName={chipName}
-            storageKey={demoMode ? 'poker-room-control.tournaments.demo' : 'poker-room-control.tournaments'}
-          />
+          <TournamentView chipName={chipName} {...tournament} />
         )}
       </main>
 
@@ -417,15 +421,17 @@ export function App() {
                   onInput={(event) => event.currentTarget.setCustomValidity('')}
                 />
               </label>
-              <button
+              {salesEnabled && <button
                 className="secondary-button settings-category-link"
                 type="button"
                 data-dialog-focus={sheet.fromCategories || undefined}
                 onClick={() => setSheet({ kind: 'sales-categories' })}
               >
                 売上区分
-              </button>
+              </button>}
             </div>
+            <TournamentSoundSettings sound={settingsDraft.sound}
+              onChange={(sound) => setSettingsDraft({ ...settingsDraft, sound })} />
             {settingsError && <p className="form-note form-error" role="alert">設定を保存できませんでした。ブラウザーの保存設定を確認してください。</p>}
             <div className="dialog-actions">
               <button className="secondary-button" type="button" onClick={closeSheet}>キャンセル</button>
@@ -434,7 +440,7 @@ export function App() {
           </form>
         </Dialog>
       )}
-      {sheet?.kind === 'sales-categories' && <SalesCategories store={salesStore} back={() => setSheet({ kind: 'settings', fromCategories: true })} />}
+      {salesEnabled && sheet?.kind === 'sales-categories' && <SalesCategories store={salesStore} back={() => setSheet({ kind: 'settings', fromCategories: true })} />}
 
       {customerSheet && selectedCustomer && (visitConfirmed ? (
         <Dialog

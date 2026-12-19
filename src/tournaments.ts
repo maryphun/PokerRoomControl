@@ -85,7 +85,9 @@ export function readTournament(raw: string | null): TournamentData {
     const presets = value.presets;
     if (!Array.isArray(presets) || presets.length === 0 || !presets.every(validTournamentPreset)) return defaultData;
     const selected = presets.find(({ id }) => id === value.selectedId) ?? presets[0];
-    return { presets, selectedId: selected.id, run: validRun(value.run) ? value.run : null };
+    const run = validRun(value.run) ? value.run : null;
+    // Older manual stops kept the remaining time in an ended run.
+    return { presets, selectedId: selected.id, run: run?.status === 'ended' && run.remainingMs > 0 ? null : run };
   } catch {
     return defaultData;
   }
@@ -127,10 +129,8 @@ export function toggleTournament(data: TournamentData, now: number): TournamentD
   return { ...data, run: { preset, index: 0, status: 'running', deadline: now + durationMs(preset.levels[0]) } };
 }
 
-export function endTournament(data: TournamentData, now: number): TournamentData {
-  const run = projectTournament(data.run, now);
-  if (!run || run.status === 'ended') return { ...data, run };
-  return { ...data, run: { preset: run.preset, index: run.index, status: 'ended', remainingMs: remainingTime(run, run.preset, now) } };
+export function endTournament(data: TournamentData): TournamentData {
+  return { ...data, run: null };
 }
 
 export const tournamentActive = (run: TournamentRun | null) => run?.status === 'running' || run?.status === 'paused';

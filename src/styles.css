@@ -696,6 +696,20 @@ h1 { font-size: 1.7rem; }
 }
 .settings-form .form-error { margin: 10px 0 0; }
 .settings-form .dialog-actions { margin-top: 16px; }
+.sound-settings h3 { font-size: 1rem; margin: 18px 0 8px; }
+.sound-choice, .sound-volume {
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  font-size: .875rem;
+}
+.sound-choice { grid-template-columns: minmax(0, 1fr) auto; align-items: end; padding-block: 12px; }
+.sound-choice .form-field { margin: 0; }
+.sound-choice select { background: var(--paper); font-size: 1rem; }
+.sound-volume { grid-template-columns: auto minmax(0, 1fr) 3.25em; border-top: 1px solid var(--rule); }
+.sound-volume input { width: 100%; min-width: 0; height: 44px; margin: 0; accent-color: var(--ink); }
+.sound-volume span { text-align: right; font-variant-numeric: tabular-nums; }
 .chip-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -4,10 +4,11 @@ import { formatBalance } from './customers';
 import { Dialog } from './Dialog';
 import { TournamentPresets } from './TournamentPresets';
 import {
-  endTournament, formatClock, projectTournament, readTournament, remainingTime,
+  endTournament, formatClock, projectTournament, remainingTime,
   toggleTournament, tournamentActive, tournamentPreset,
 } from './tournaments';
-import type { TournamentData, TournamentLevel, TournamentPreset } from './tournaments';
+import type { TournamentLevel, TournamentPreset } from './tournaments';
+import type { useTournament } from './useTournament';
 import './tournament.css';
 
 type ClockStatus = 'ready' | 'running' | 'paused' | 'ended';
@@ -98,11 +99,7 @@ function TournamentStructure({ preset, current }: { preset: TournamentPreset; cu
   );
 }
 
-export function TournamentView({ chipName, storageKey }: { chipName: string; storageKey: string }) {
-  const [data, setData] = useState(() => {
-    try { return readTournament(localStorage.getItem(storageKey)); }
-    catch { return readTournament(null); }
-  });
+export function TournamentView({ chipName, data, update }: { chipName: string } & ReturnType<typeof useTournament>) {
   const [now, setNow] = useState(Date.now);
   const [sheet, setSheet] = useState<'presets' | 'end' | null>(null);
   const [error, setError] = useState('');
@@ -112,7 +109,7 @@ export function TournamentView({ chipName, storageKey }: { chipName: string; sto
   const fullscreenButton = useRef<HTMLButtonElement>(null);
   const startButton = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<'clock' | 'start' | null>(null);
-  const run = projectTournament(data.run, now);
+  const run = data.run;
   const status: ClockStatus = run?.status ?? 'ready';
   const active = tournamentActive(run);
   const preset = run?.preset ?? tournamentPreset(data);
@@ -120,31 +117,18 @@ export function TournamentView({ chipName, storageKey }: { chipName: string; sto
 
   useEffect(() => {
     if (status !== 'running') return;
+    setNow(Date.now());
     const interval = window.setInterval(() => setNow(Date.now()), 200);
-    const updateTime = () => setNow(Date.now());
-    document.addEventListener('visibilitychange', updateTime);
-    return () => {
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', updateTime);
-    };
-  }, [status]);
+    return () => window.clearInterval(interval);
+  }, [status, run]);
 
   useEffect(() => {
-    function sync(event: StorageEvent) {
-      if (event.storageArea !== localStorage || (event.key !== storageKey && event.key !== null)) return;
-      setData(readTournament(event.newValue));
-      setNow(Date.now());
-    }
     function syncFullscreen() {
       setNativeFullscreen(document.fullscreenElement === clockRef.current);
     }
-    window.addEventListener('storage', sync);
     document.addEventListener('fullscreenchange', syncFullscreen);
-    return () => {
-      window.removeEventListener('storage', sync);
-      document.removeEventListener('fullscreenchange', syncFullscreen);
-    };
-  }, [storageKey]);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+  }, []);
 
   useLayoutEffect(() => {
     if (returnFocus.current === 'clock' && !expanded) {
@@ -156,25 +140,6 @@ export function TournamentView({ chipName, storageKey }: { chipName: string; sto
       returnFocus.current = null;
     }
   }, [expanded, sheet]);
-
-  function update(change: (current: TournamentData, timestamp: number) => TournamentData | string) {
-    try {
-      const current = readTournament(localStorage.getItem(storageKey));
-      const timestamp = Date.now();
-      const next = change(current, timestamp);
-      if (typeof next === 'string') {
-        setData(current);
-        setNow(timestamp);
-        return next;
-      }
-      if (next !== current) localStorage.setItem(storageKey, JSON.stringify(next));
-      setData(next);
-      setNow(timestamp);
-      return '';
-    } catch {
-      return 'トナメの情報を保存できませんでした';
-    }
-  }
 
   function selectPreset(id: number) {
     setError(update((current, timestamp) => {
