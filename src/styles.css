@@ -275,6 +275,8 @@ h1 { font-size: 1.7rem; }
   scrollbar-color: #788354 #e9ebdf;
 }
 .ledger-scroll:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* Keep the pull inside the list without extending its native scroll range. */
+.elastic-content { overflow: clip; }
 .ledger-amount-heading {
   position: sticky;
   z-index: 1;
