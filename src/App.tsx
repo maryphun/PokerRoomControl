@@ -236,7 +236,7 @@ export function App() {
         </button>
       </header>
 
-      <main className="page-width main" id="main-content" aria-labelledby="page-title">
+      <main key={tab} className="page-width main" id="main-content" aria-labelledby="page-title">
         {tab !== 'sales' && tab !== 'tournaments' && <div className="page-heading">
           <h1 id="page-title">{visibleTabs[activeIndex].label}</h1>
           {tab === 'customers' && (

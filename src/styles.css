@@ -825,6 +825,34 @@ h1 { font-size: 1.7rem; }
   .record-row { min-height: 62px; }
 }
 
+@media (any-pointer: coarse), (max-width: 768px) {
+  html, body {
+    overflow: hidden;
+    overscroll-behavior-y: none;
+  }
+  body { position: fixed; inset: 0; }
+  .app, .app[data-ledger-view] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    block-size: 100vh;
+    block-size: 100dvh;
+    min-block-size: 0;
+    padding-bottom: 0;
+    overflow: hidden;
+  }
+  .app > .bottom-nav { position: relative; inset: auto; }
+  .app > .main {
+    /* Keep the list scrollbar and focus outlines inside the scrollable area. */
+    width: 100%;
+    padding-inline: max(var(--gutter), (100% - var(--content-width)) / 2);
+    min-block-size: 0;
+    overflow-y: auto;
+  }
+  .main, .ledger-scroll, .dialog, .tournament-editor-scroll, .tournament-preset-items {
+    overscroll-behavior-y: none;
+  }
+}
+
 @media (orientation: landscape) and (max-height: 480px) {
   .app[data-ledger-view] .shop-header { padding-top: max(6px, env(safe-area-inset-top, 0px)); }
   .app[data-ledger-view] .main { padding-top: 6px; }
