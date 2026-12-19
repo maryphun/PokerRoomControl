@@ -7,6 +7,12 @@ export const effects = [
   { id: 'yahoo', label: '男衆「イヤッホー！」' },
   { id: 'buzzer', label: '開演ブザー' },
   { id: 'gong', label: '試合終了のゴング' },
+  { id: 'dog-1', label: '犬の鳴き声1' },
+  { id: 'dog-2', label: '犬の鳴き声2' },
+  { id: 'cat-1', label: '猫の鳴き声1' },
+  { id: 'cat-2', label: '猫の鳴き声2' },
+  { id: 'cat-hiss', label: '猫の威嚇' },
+  { id: 'rooster-1', label: 'ニワトリの鳴き声1' },
 ] as const;
 
 type SoundId = typeof effects[number]['id'];
