@@ -9,6 +9,7 @@ import { SalesView } from './SalesView';
 import { TournamentView } from './TournamentView';
 import { useSalesLedger } from './useSalesLedger';
 import { useBrowserLedger } from './useBrowserLedger';
+import { updatedTab, useAppUpdates } from './useAppUpdates';
 import { activeCustomerRepository, activeCustomerStorageName, demoMode } from './demoLedgers';
 import { customerCode, CustomerRuleError, formatBalance, matchesCustomer, sameNickname } from './customers';
 import type { ChipDirection, CustomerCommand } from './customers';
@@ -83,7 +84,9 @@ function readRequiredText(form: HTMLFormElement, field: string) {
 }
 
 export function App() {
-  const [tab, setTab] = useState<TabId>(demoMode ? 'reports' : 'customers');
+  const [tab, setTab] = useState<TabId>(() =>
+    visibleTabs.find((item) => item.id === updatedTab)?.id ?? (demoMode ? 'reports' : 'customers')
+  );
   const customerStore = useBrowserLedger(activeCustomerRepository, activeCustomerStorageName);
   const customers = customerStore.ledger?.customers ?? [];
   const [{ shopName, chipName }, setSettings] = useState(loadSettings);
@@ -97,6 +100,7 @@ export function App() {
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [lastVisit, setLastVisit] = useState<{ id: number; nickname: string; visiting: boolean; eventId: number } | null>(null);
   const [customerSaving, setCustomerSaving] = useState(false);
+  useAppUpdates(tab, customerSaving);
   const [customerError, setCustomerError] = useState('');
   const customerWritePending = useRef(false);
   const opener = useRef<{ button: HTMLButtonElement; customerId?: number }>(null);
