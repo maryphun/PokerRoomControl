@@ -27,6 +27,11 @@ export function useCloudShop(tab: string) {
     try {
       const query = latest.current === null ? '' : '?since=' + latest.current;
       const response = await fetch('/api/shop' + query, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+      if (response.status === 401) {
+        setShop(null);
+        window.location.replace('/login');
+        return;
+      }
       if (!response.ok) throw new Error();
       if (response.status !== 204) receive(await response.json());
       setFailed(false);
@@ -64,6 +69,11 @@ export function useCloudShop(tab: string) {
         const response = await fetch('/api/shop', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(10000),
         });
+        if (response.status === 401) {
+          setShop(null);
+          window.location.replace('/login');
+          throw new CustomerRuleError('ログインが必要です');
+        }
         if (response.status === 409) {
           await refresh();
           throw new CustomerRuleError(staleMessage);

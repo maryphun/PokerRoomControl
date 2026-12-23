@@ -3,6 +3,7 @@ import { SalesRuleError } from '../src/sales';
 import type { ShopCommand } from '../src/shop';
 import { validTournamentPreset } from '../src/tournaments';
 import { changed, commit, Conflict, snapshot } from './store';
+import { login, loginPage, signedIn } from './auth';
 
 const integer = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
 const text = (s: unknown, max: number) => typeof s === 'string' && s.trim().length > 0 && s.length <= max;
@@ -30,13 +31,23 @@ const error = (status: number, message: string) => Response.json({ message }, { 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    // Public reads and writes require an explicit deployment setting.
-    const local = String(env.LOCAL_ONLY) === 'yes' && ['127.0.0.1', 'localhost'].includes(url.hostname);
-    if (!local && String(env.PUBLIC_ACCESS) !== 'on') {
-      return error(403, 'スタッフ認証が必要です');
-    }
-    if (url.pathname !== '/api/shop') return error(404, '見つかりません');
+    const local = String(env.LOCAL_ONLY) === 'yes' && url.protocol === 'http:' &&
+      ['127.0.0.1', 'localhost'].includes(url.hostname);
     try {
+      const isPage = ['/', '/index.html', '/login'].includes(url.pathname);
+      if (url.pathname === '/login' && request.method === 'POST') return await login(request, url, env);
+      if (!isPage && url.pathname !== '/api/shop') return error(404, '見つかりません');
+      const authenticated = local || await signedIn(request, url, env.DB);
+      if (isPage) {
+        if (request.method !== 'GET' && request.method !== 'HEAD') return error(405, '無効な操作です');
+        if (!authenticated) return loginPage();
+        if (url.pathname === '/login') return new Response(null, { status: 303, headers: { ...headers, Location: '/' } });
+        const asset = await env.ASSETS.fetch(request);
+        const page = new Response(asset.body, asset);
+        page.headers.set('Cache-Control', headers['Cache-Control']);
+        return page;
+      }
+      if (!authenticated) return error(401, 'ログインが必要です');
       if (request.method === 'GET') {
         if (!await changed(env.DB, url.searchParams.get('since'))) return new Response(null, { status: 204, headers });
         return Response.json(await snapshot(env.DB), { headers });
