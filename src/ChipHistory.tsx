@@ -4,13 +4,14 @@ import { HistoryDateFilter } from './HistoryDateFilter';
 import { customerCode, formatBalance, matchesCustomer } from './customers';
 import type { CustomerLedger } from './customers';
 import { LedgerPane } from './LedgerPane';
+import { RetryButton } from './Dialog';
 import { saleDateLabel, saleDay, saleTime } from './sales';
 
 export function ChipHistory({ ledger, chipName, loadFailed, retry }: {
   ledger: CustomerLedger | null;
   chipName: string;
   loadFailed: boolean;
-  retry: () => void;
+  retry: () => Promise<boolean | undefined>;
 }) {
   const [query, setQuery] = useState('');
   const [date, setDate] = useState('');
@@ -31,12 +32,7 @@ export function ChipHistory({ ledger, chipName, loadFailed, retry }: {
       </div>
       <CustomerSearch query={query} onChange={setQuery} />
       <LedgerPane label="チップ履歴" resetKey={`${date}:${query}`} busy={!ledger && !loadFailed}>
-        {loadFailed && (
-          <div className="sales-status" role="alert">
-            <p>履歴を読み込めませんでした</p>
-            <button className="secondary-button" type="button" onClick={retry}>再読み込み</button>
-          </div>
-        )}
+        {loadFailed && <RetryButton retry={retry} />}
         {!loadFailed && ledger && !rows.length && (query || date) && <p className="sales-status" role="status">該当する履歴はありません</p>}
         {rows.length > 0 && (
           <ul className="record-list record-list--outlined history-list">

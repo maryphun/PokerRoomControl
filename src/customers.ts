@@ -18,6 +18,7 @@ export type CustomerLedger = {
 };
 export type CustomerCommand =
   | { kind: 'register'; nickname: string }
+  | { kind: 'rename'; id: number; original: string; nickname: string }
   | { kind: 'visit'; id: number; visiting: boolean }
   | { kind: 'undo-visit'; id: number; eventId: number }
   | { kind: 'chips'; id: number; direction: ChipDirection; amount: number };
@@ -53,11 +54,16 @@ export function removeLegacySampleCustomers(ledger: CustomerLedger): CustomerLed
 
 export class CustomerRuleError extends Error {}
 
+function checkedNickname(input: string) {
+  const nickname = input.trim();
+  if (!nickname || nickname.length > 40) throw new CustomerRuleError('ニックネームを確認してください');
+  return nickname;
+}
+
 export function applyCustomerCommand(ledger: CustomerLedger, command: CustomerCommand, now: string): CustomerLedger {
   const { customers, visits, balanceChanges } = ledger;
   if (command.kind === 'register') {
-    const nickname = command.nickname.trim();
-    if (!nickname || nickname.length > 40) throw new CustomerRuleError('ニックネームを確認してください');
+    const nickname = checkedNickname(command.nickname);
     const customer: Customer = {
       id: (customers.at(-1)?.id ?? -1) + 1, nickname, balance: 0, visiting: false, registeredAt: now,
     };
@@ -69,6 +75,13 @@ export function applyCustomerCommand(ledger: CustomerLedger, command: CustomerCo
   const updateCustomer = (changes: Partial<Customer>) => customers.map((item) => (
     item.id === customer.id ? { ...item, ...changes } : item
   ));
+
+  if (command.kind === 'rename') {
+    if (customer.nickname !== command.original) {
+      throw new CustomerRuleError('ニックネームが変更されています。編集を開き直してください。');
+    }
+    return { ...ledger, customers: updateCustomer({ nickname: checkedNickname(command.nickname) }) };
+  }
 
   if (command.kind === 'visit') {
     if (customer.visiting === command.visiting) throw new CustomerRuleError('来店状況はすでに更新されています');

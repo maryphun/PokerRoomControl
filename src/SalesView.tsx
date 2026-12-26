@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, MouseEvent } from 'react';
-import { Dialog, SuccessDialog } from './Dialog';
+import { Dialog, RetryButton, SuccessDialog, useShowError } from './Dialog';
 import { LedgerPane } from './LedgerPane';
 import { saleAmounts, saleDateLabel, saleDay, SalesRuleError, saleTime, yen } from './sales';
 import type { Sale, SalesCategory } from './sales';
@@ -15,7 +15,7 @@ function SaleEntry({ categories, close, save }: {
   const [input, setInput] = useState('');
   const [taxed, setTaxed] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState('');
+  const showError = useShowError();
   const categoryField = useId();
   const digits = input.normalize('NFKC').trim();
   const amounts = /^\d+$/.test(digits) ? saleAmounts(Number(digits), taxed) : null;
@@ -26,11 +26,10 @@ function SaleEntry({ categories, close, save }: {
     event.preventDefault();
     if (pending || !amounts || categoryId === undefined) return;
     setPending(true);
-    setError('');
     try {
       await save(categoryId, amounts.amount, taxed);
     } catch (failure) {
-      setError(failure instanceof SalesRuleError ? failure.message : '売上を保存できませんでした');
+      showError(failure instanceof SalesRuleError ? failure.message : '売上を保存できませんでした');
       setPending(false);
     }
   }
@@ -57,7 +56,6 @@ function SaleEntry({ categories, close, save }: {
           <span>合計{taxed && amounts && <small>税 {yen(amounts.tax)}</small>}</span>
           <strong>{yen(amounts?.total ?? 0)}</strong>
         </div>
-        {error && <p className="form-note form-error" role="alert">{error}</p>}
         <div className="dialog-actions">
           <button className="secondary-button" type="button" disabled={pending} onClick={cancel}>閉じる</button>
           <button className="primary-button" type="submit" disabled={pending || !amounts || categoryId === undefined}>保存</button>
@@ -75,7 +73,7 @@ export function SalesView({ store }: { store: SalesStore }) {
   const [adding, setAdding] = useState(false);
   const [saleId, setSaleId] = useState<number | null>(null);
   const [confirmingVoid, setConfirmingVoid] = useState(false);
-  const [voidError, setVoidError] = useState(false);
+  const showError = useShowError();
   const [voidPending, setVoidPending] = useState(false);
   const [result, setResult] = useState('');
   const trigger = useRef<HTMLButtonElement>(null);
@@ -113,7 +111,6 @@ export function SalesView({ store }: { store: SalesStore }) {
 
   function closeDetails() {
     if (voidPending) return;
-    setVoidError(false);
     if (confirmingVoid) setConfirmingVoid(false);
     else setSaleId(null);
   }
@@ -133,14 +130,13 @@ export function SalesView({ store }: { store: SalesStore }) {
   async function voidSale() {
     if (!selectedSale || voidPending) return;
     setVoidPending(true);
-    setVoidError(false);
     try {
       await write({ kind: 'void', id: selectedSale.id });
       setSaleId(null);
       setConfirmingVoid(false);
       setResult('売上を取り消しました');
     } catch {
-      setVoidError(true);
+      showError('売上を取り消せませんでした');
     } finally {
       setVoidPending(false);
     }
@@ -170,12 +166,7 @@ export function SalesView({ store }: { store: SalesStore }) {
       </div>
       <LedgerPane label="売上履歴" resetKey={`${selectedDay}:${lastRecordedId ?? ''}`} busy={!ledger && !loadFailed}>
         {ledger && !loadFailed && !categories.length && <p className="sales-status">設定で売上区分を追加してください</p>}
-        {loadFailed && (
-          <div className="sales-status" role="alert">
-            <p>売上を読み込めませんでした</p>
-            <button className="secondary-button" type="button" onClick={() => void refresh()}>再読み込み</button>
-          </div>
-        )}
+        {loadFailed && <RetryButton retry={refresh} />}
         {ledger && daySales.length === 0 && <p className="sales-status">売上はありません</p>}
         {daySales.length > 0 && (
           <>
@@ -215,7 +206,6 @@ export function SalesView({ store }: { store: SalesStore }) {
             <div><dt>合計</dt><dd><strong>{yen(selectedSale.amount + selectedSale.tax)}</strong></dd></div>
             {selectedSale.voidedAt && <div><dt>取消日時</dt><dd><time dateTime={selectedSale.voidedAt}>{saleDay(selectedSale.voidedAt)} {saleTime(selectedSale.voidedAt)}</time></dd></div>}
           </dl>
-          {voidError && <p className="form-note form-error" role="alert">売上を取り消せませんでした</p>}
           <div className="dialog-actions">
             <button className="secondary-button" type="button" data-dialog-focus disabled={voidPending} onClick={closeDetails}>{confirmingVoid ? '戻る' : '閉じる'}</button>
             {!selectedSale.voidedAt && (

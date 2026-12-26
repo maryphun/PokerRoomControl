@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ChipKeypad } from './ChipKeypad';
 import { ChipHistory } from './ChipHistory';
@@ -6,7 +6,7 @@ import { CustomerSearch } from './CustomerSearch';
 import { TabButton } from './TabButton';
 import { LedgerPane } from './LedgerPane';
 import { ReportsView } from './ReportsView';
-import { Dialog, SuccessDialog } from './Dialog';
+import { Dialog, ErrorDialogs, loadErrorMessage, RetryButton, SuccessDialog } from './Dialog';
 import { SalesCategories } from './SalesCategories';
 import { SalesView } from './SalesView';
 import { TournamentView } from './TournamentView';
@@ -64,13 +64,13 @@ type TabId = (typeof tabs)[number]['id'];
 type CustomerSheet = {
   kind: 'customer';
   id: number;
-  result?: 'registered' | 'check-in' | 'check-out';
+  result?: 'registered' | 'renamed' | 'check-in' | 'check-out';
   chipDirection?: ChipDirection;
   chipResult?: { before: number; after: number };
   chipFocus?: ChipDirection;
 };
 type Sheet = { kind: 'register' } | { kind: 'settings'; fromCategories?: boolean } | { kind: 'settings-saved' }
-  | { kind: 'sales-categories' } | CustomerSheet;
+  | { kind: 'sales-categories' } | { kind: 'rename'; id: number; original: string } | CustomerSheet;
 
 function loadSettings() {
   try {
@@ -122,10 +122,9 @@ export function App() {
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const font = sheet?.kind === 'settings' ? settingsDraft.font : settings.font;
   const [draftNickname, setDraftNickname] = useState('');
-  const [settingsError, setSettingsError] = useState('');
+  const [errorMessage, showError] = useState('');
   const [customerSaving, setCustomerSaving] = useState(false);
   useAppUpdates(tab, customerSaving);
-  const [customerError, setCustomerError] = useState('');
   const customerWritePending = useRef(false);
   const opener = useRef<{ button: HTMLButtonElement; customerId?: number }>(null);
   const allFilter = useRef<HTMLButtonElement>(null);
@@ -142,8 +141,18 @@ export function App() {
     ? customers.find((customer) => customer.id === customerSheet.id)
     : undefined;
   const chipDirection = customerSheet?.chipDirection;
-  const duplicateCodes = sheet?.kind === 'register' && draftNickname.trim()
-    ? customers.filter((customer) => sameNickname(customer.nickname, draftNickname))
+  const loadFailed = cloudMode ? cloud.loadFailed
+    : (tab === 'sales' || sheet?.kind === 'sales-categories') ? salesStore.loadFailed
+    : tab === 'reports' ? customerStore.loadFailed || salesStore.loadFailed
+    : tab !== 'tournaments' && customerStore.loadFailed;
+
+  // One alert per outage. A more specific failed write takes precedence.
+  useEffect(() => {
+    if (loadFailed) showError(current => current || loadErrorMessage);
+  }, [loadFailed]);
+  const editing = sheet?.kind === 'rename' ? sheet : null;
+  const duplicateCodes = (sheet?.kind === 'register' || editing) && draftNickname.trim()
+    ? customers.filter((customer) => customer.id !== editing?.id && sameNickname(customer.nickname, draftNickname))
       .map((customer) => customerCode(customer.id))
     : [];
 
@@ -160,8 +169,6 @@ export function App() {
     if (customerWritePending.current) return;
     opener.current = { button: trigger, customerId: next.kind === 'customer' ? next.id : undefined };
     setDraftNickname('');
-    setSettingsError('');
-    setCustomerError('');
     if (next.kind === 'settings') {
       settingsAtOpen.current = settings;
       setSettingsDraft(settings);
@@ -171,7 +178,6 @@ export function App() {
 
   function closeSheet() {
     if (!customerWritePending.current) {
-      setCustomerError('');
       setSheet(null);
     }
   }
@@ -180,11 +186,10 @@ export function App() {
     if (customerWritePending.current) return null;
     customerWritePending.current = true;
     setCustomerSaving(true);
-    setCustomerError('');
     try {
       return await customerStore.write(command);
     } catch (error) {
-      setCustomerError(error instanceof CustomerRuleError ? error.message : 'お客様の記録を保存できませんでした');
+      showError(error instanceof CustomerRuleError ? error.message : 'お客様の記録を保存できませんでした');
       return null;
     } finally {
       customerWritePending.current = false;
@@ -192,10 +197,21 @@ export function App() {
     }
   }
 
-  async function registerCustomer(event: FormEvent<HTMLFormElement>) {
+  function cancelNickname() {
+    if (customerWritePending.current) return;
+    if (editing) setSheet({ kind: 'customer', id: editing.id });
+    else closeSheet();
+  }
+
+  async function saveNickname(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nickname = readRequiredText(event.currentTarget, 'nickname');
     if (!nickname) return;
+    if (editing) {
+      const saved = await writeCustomer({ ...editing, nickname });
+      if (saved) setSheet({ kind: 'customer', id: editing.id, result: 'renamed' });
+      return;
+    }
     const saved = await writeCustomer({ kind: 'register', nickname });
     const registered = saved?.customers.at(-1);
     if (registered) setSheet({ kind: 'customer', id: registered.id, result: 'registered' });
@@ -220,7 +236,7 @@ export function App() {
       }
       localStorage.setItem(settingsKey, JSON.stringify(next));
     } catch (error) {
-      setSettingsError(error instanceof CustomerRuleError ? error.message : '設定を保存できませんでした。ブラウザーの保存設定を確認してください。');
+      showError(error instanceof CustomerRuleError ? error.message : '設定を保存できませんでした。ブラウザーの保存設定を確認してください。');
       return;
     } finally {
       customerWritePending.current = false;
@@ -240,7 +256,6 @@ export function App() {
 
   function returnFromKeypad(current: CustomerSheet, direction: ChipDirection) {
     if (customerWritePending.current) return;
-    setCustomerError('');
     setSheet({ ...current, chipDirection: undefined, chipFocus: direction });
   }
 
@@ -252,6 +267,7 @@ export function App() {
 
   return (
     <div className="app" data-font={font} data-ledger-view={tab === 'tournaments' ? undefined : tab}>
+      <ErrorDialogs message={errorMessage} showError={showError}>
       <header className="shop-header page-width">
         <div className="shop-name">{shopName}{demoMode && <span className="demo-label">デモ</span>}</div>
         <button className="secondary-button" type="button" disabled={cloudMode && !cloud.shop} onClick={(event) => openSheet({ kind: 'settings' }, event.currentTarget)}>
@@ -282,8 +298,6 @@ export function App() {
               </button>
             </div>
 
-            {!sheet && customerError && <p className="form-note form-error" role="alert">{customerError}</p>}
-
             <LedgerPane
               elastic
               label="お客様一覧"
@@ -291,12 +305,7 @@ export function App() {
               resetKey={`${visitingOnly}:${query}`}
               busy={!customerStore.ledger && !customerStore.loadFailed}
             >
-              {customerStore.loadFailed && (
-                <div className="sales-status" role="alert">
-                  <p>お客様の記録を読み込めませんでした</p>
-                  <button className="secondary-button" type="button" onClick={() => void customerStore.refresh()}>再読み込み</button>
-                </div>
-              )}
+              {customerStore.loadFailed && <RetryButton retry={customerStore.refresh} />}
               {visibleCustomers.length > 0 && (
                 <>
                   <div className="ledger-amount-heading" aria-hidden="true">残高</div>
@@ -329,14 +338,14 @@ export function App() {
           </>
         ) : tab === 'history' ? (
           <ChipHistory ledger={customerStore.ledger} chipName={chipName} loadFailed={customerStore.loadFailed}
-            retry={() => void customerStore.refresh()} />
+            retry={customerStore.refresh} />
         ) : tab === 'sales' ? <SalesView store={salesStore} /> : tab === 'reports' ? (
           <ReportsView
             customers={customerStore.ledger}
             sales={salesStore.ledger}
             chipName={chipName}
             loadFailed={customerStore.loadFailed || salesStore.loadFailed}
-            retry={() => { void customerStore.refresh(); void salesStore.refresh(); }}
+            retry={cloudMode ? cloud.refresh : async () => (await Promise.all([customerStore.refresh(), salesStore.refresh()])).every(Boolean)}
           />
         ) : (
           <TournamentView chipName={chipName} {...tournament} />
@@ -362,13 +371,15 @@ export function App() {
         </div>
       </nav>
 
-      {sheet?.kind === 'register' && (
-        <Dialog title="新規登録" onClose={closeSheet} code={customerCode(nextId)}>
-          <form onSubmit={registerCustomer}>
+      {(sheet?.kind === 'register' || editing) && (
+        <Dialog title={editing ? 'ニックネーム編集' : '新規登録'} onClose={cancelNickname}
+          code={customerCode(editing?.id ?? nextId)} handoff={!!editing}>
+          <form onSubmit={saveNickname}>
             <label className="form-field">
               ニックネーム
               <input
                 name="nickname"
+                value={draftNickname}
                 maxLength={40}
                 disabled={customerSaving}
                 required
@@ -383,10 +394,11 @@ export function App() {
                 <p className="form-note">同じニックネームがあります（{duplicateCodes.slice(0, 3).join('、')}{duplicateCodes.length > 3 ? ` ほか${duplicateCodes.length - 3}名` : ''}）</p>
               )}
             </div>
-            {customerError && <p className="form-note form-error" role="alert">{customerError}</p>}
             <div className="dialog-actions">
-              <button className="secondary-button" type="button" disabled={customerSaving} onClick={closeSheet}>キャンセル</button>
-              <button className="primary-button" type="submit" disabled={customerSaving}>登録</button>
+              <button className="secondary-button" type="button" disabled={customerSaving} onClick={cancelNickname}>キャンセル</button>
+              <button className="primary-button" type="submit" disabled={customerSaving || draftNickname.trim() === editing?.original}>
+                {editing ? '保存' : '登録'}
+              </button>
             </div>
           </form>
         </Dialog>
@@ -436,7 +448,6 @@ export function App() {
             </div>
             <TournamentSoundSettings sound={settingsDraft.sound}
               onChange={(sound) => setSettingsDraft({ ...settingsDraft, sound })} />
-            {settingsError && <p className="form-note form-error" role="alert">{settingsError}</p>}
             <div className="dialog-actions">
               <button className="secondary-button" type="button" onClick={closeSheet}>キャンセル</button>
               <button className="primary-button" type="submit" disabled={customerSaving}>保存</button>
@@ -453,11 +464,11 @@ export function App() {
         <SuccessDialog
           title={`${selectedCustomer.nickname}さん`}
           code={customerCode(selectedCustomer.id)}
-          onClose={customerSheet.result === 'registered'
+          onClose={customerSheet.result === 'registered' || customerSheet.result === 'renamed'
             ? () => setSheet({ kind: 'customer', id: customerSheet.id })
             : closeSheet}
         >
-          {customerSheet.result === 'registered' ? '登録しました' : (
+          {customerSheet.result === 'registered' ? '登録しました' : customerSheet.result === 'renamed' ? 'ニックネームを変更しました' : (
             <>
               <p>{customerSheet.result === 'check-in' ? '来店しました' : '退店しました'}</p>
               <p className="success-detail">残高　{formatBalance.format(selectedCustomer.balance)} {chipName}</p>
@@ -479,7 +490,6 @@ export function App() {
             chipName={chipName}
             pending={customerSaving}
             offline={customerStore.loadFailed}
-            error={customerError || (customerStore.loadFailed ? '接続を確認してください' : '')}
             onCancel={() => returnFromKeypad(customerSheet, chipDirection)}
             onConfirm={(amount) => void changeChips(selectedCustomer.id, customerSheet, chipDirection, amount)}
           />
@@ -504,19 +514,26 @@ export function App() {
           handoff={!!customerSheet.chipFocus}
           code={customerCode(selectedCustomer.id)}
           variant="record-detail-dialog"
+          focusTitle={!customerSheet.chipFocus}
+          titleAction={
+            <button className="secondary-button edit-name" type="button" disabled={customerSaving || customerStore.loadFailed}
+              onClick={() => {
+                setDraftNickname(selectedCustomer.nickname);
+                setSheet({ kind: 'rename', id: selectedCustomer.id, original: selectedCustomer.nickname });
+              }}>編集</button>
+          }
         >
           <dl className="customer-details">
             <div><dt>残高</dt><dd>{formatBalance.format(selectedCustomer.balance)} {chipName}</dd></div>
             <div><dt>来店状況</dt><dd>{selectedCustomer.visiting ? '来店中' : '来店していません'}</dd></div>
           </dl>
-          {customerError && <p className="form-note form-error" role="alert">{customerError}</p>}
           <div className="chip-actions" role="group" aria-label="残高の変更">
             <button
               className="primary-button chip-button--add"
               type="button"
               data-dialog-focus={customerSheet.chipFocus === 'add' || undefined}
               disabled={customerSaving || customerStore.loadFailed}
-              onClick={() => { setCustomerError(''); setSheet({ ...customerSheet, chipDirection: 'add' }); }}
+              onClick={() => setSheet({ ...customerSheet, chipDirection: 'add' })}
             >
               +{chipName}
             </button>
@@ -525,7 +542,7 @@ export function App() {
               type="button"
               data-dialog-focus={customerSheet.chipFocus === 'remove' || undefined}
               disabled={customerSaving || customerStore.loadFailed}
-              onClick={() => { setCustomerError(''); setSheet({ ...customerSheet, chipDirection: 'remove' }); }}
+              onClick={() => setSheet({ ...customerSheet, chipDirection: 'remove' })}
             >
               -{chipName}
             </button>
@@ -538,6 +555,7 @@ export function App() {
           </div>
         </Dialog>
       ))}
+      </ErrorDialogs>
     </div>
   );
 }

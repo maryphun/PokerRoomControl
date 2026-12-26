@@ -43,18 +43,41 @@ export function loginPage(message = '', status = 200) {
     button { margin-top: 6px; background: #075540; border: 0; color: #fff; cursor: pointer; }
     button:active { background: #063c2c; }
     :focus-visible { outline: 2px solid #075540; outline-offset: 2px; }
-    p { margin: 0; color: #923e2d; font-size: .875rem; }
+    body:has(dialog) { padding: 0; }
+    dialog { position: static; color: inherit; width: min(calc(100% - 32px), 23rem); margin: auto;
+      padding: 12px 20px 20px; border: 3px solid #788354; border-radius: 12px; text-align: center;
+      background: #faf8f1; box-shadow: 0 0 12px 2px #7883545c, 0 0 26px 6px #78835429, 0 0 0 100vmax #14251d59; }
+    dialog h1 { margin: 0 -20px 20px; background: #efe4b0; text-align: start; }
+    svg { display: block; margin: 0 auto 10px; }
+    p { margin: 0 0 22px; font-size: 1.0625rem; font-weight: 600; text-wrap: balance; }
+    dialog form { display: block; padding: 0; }
+    dialog button { min-width: 112px; margin: 0; }
+    @media (prefers-reduced-motion: no-preference) {
+      path { stroke-dasharray: 1; animation: draw-result 240ms cubic-bezier(.22,1,.36,1); }
+      @keyframes draw-result { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+    }
   </style>
 </head>
-<body><main>
+<body>
+${message ? `<dialog open role="alertdialog" aria-labelledby="error-title" aria-describedby="login-error">
+  <h1 id="error-title">エラー</h1>
+  <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+    <circle cx="20" cy="20" r="19" fill="#f8e4dd"/>
+    <g stroke="#b33124" stroke-linecap="round" stroke-width="3">
+      <path d="M13.5 13.5 26.5 26.5" pathLength="1"/><path d="M26.5 13.5 13.5 26.5" pathLength="1"/>
+    </g>
+  </svg>
+  <p id="login-error">${message}</p>
+  <form method="get" action="/login"><button type="submit" autofocus>OK</button></form>
+</dialog>` : `<main>
   <h1>ログイン</h1>
-  <form method="post" action="/login">
+  <form method="post" action="/login" novalidate>
     <label for="password">パスワード</label>
-    <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required${message ? ' aria-describedby="login-error"' : ''}>
-    ${message ? `<p id="login-error" role="alert">${message}</p>` : ''}
+    <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
     <button type="submit">ログイン</button>
   </form>
-</main></body>
+</main>`}
+</body>
 </html>`, { status, headers: {
     ...privateHeaders,
     'Content-Type': 'text/html; charset=utf-8',
@@ -75,6 +98,7 @@ export async function login(request: Request, url: URL, env: Env) {
   if (!success) return loginPage('少し待ってからお試しください。', 429);
 
   const password = (await request.formData()).get('password');
+  if (password === '') return loginPage('パスワードを入力してください。', 400);
   if (typeof password !== 'string' || password.length > 256) return loginPage('入力を確認してください。', 400);
   const [attempt, expected] = await Promise.all([digest(password), digest(env.SHOP_PASSWORD)]);
   if (!crypto.subtle.timingSafeEqual(attempt, expected)) return loginPage('パスワードが違います。', 401);

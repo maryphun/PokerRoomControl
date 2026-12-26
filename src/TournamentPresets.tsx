@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { formatBalance } from './customers';
-import { Dialog, SuccessDialog } from './Dialog';
+import { Dialog, SuccessDialog, useShowError } from './Dialog';
 import { blindLevel, tournamentLimits, validTournamentPreset } from './tournaments';
 import type { TournamentLevel, TournamentPreset } from './tournaments';
 
@@ -41,7 +41,7 @@ function TournamentPresetEditor({ preset, chipName, onSave, onBack }: {
   const [name, setName] = useState(preset?.name ?? '');
   const [stack, setStack] = useState(String(preset?.stack ?? 10_000));
   const [levels, setLevels] = useState(() => (preset?.levels ?? [blindLevel()]).map(fields));
-  const [error, setError] = useState('');
+  const showError = useShowError();
   const [saving, setSaving] = useState(false);
   const nextKey = useRef(levels.length);
   const listRef = useRef<HTMLDivElement>(null);
@@ -57,14 +57,12 @@ function TournamentPresetEditor({ preset, chipName, onSave, onBack }: {
 
   function changeLevel(updated: LevelFields) {
     setLevels((current) => current.map((level) => level.key === updated.key ? updated : level));
-    setError('');
   }
 
   function add(kind: TournamentLevel['kind']) {
     const level = fields(kind === 'blind' ? blindLevel() : { kind: 'break', minutes: 5 }, nextKey.current++);
     pendingFocus.current = level.key;
     setLevels([...levels, level]);
-    setError('');
   }
 
   function move(index: number, direction: -1 | 1) {
@@ -78,7 +76,6 @@ function TournamentPresetEditor({ preset, chipName, onSave, onBack }: {
   function remove(index: number) {
     pendingFocus.current = levels[index + 1]?.key ?? levels[index - 1]?.key ?? 'add';
     setLevels(levels.filter((_, position) => position !== index));
-    setError('');
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -98,7 +95,7 @@ function TournamentPresetEditor({ preset, chipName, onSave, onBack }: {
       : !validTournamentPreset({ ...draft, id: draft.id || 1 }) ? 'レベルとブラインドを確認してください'
       : await onSave(draft);
     setSaving(false);
-    setError(issue);
+    if (issue) showError(issue);
   }
 
   let blindIndex = 0;
@@ -111,11 +108,10 @@ function TournamentPresetEditor({ preset, chipName, onSave, onBack }: {
               プリセット名
               <input value={name} maxLength={tournamentLimits.name} required onChange={(event) => {
                 setName(event.target.value);
-                setError('');
               }} />
             </label>
             <TournamentNumberField label={`開始${chipName}`} value={stack} max={tournamentLimits.stack}
-              onChange={(value) => { setStack(value); setError(''); }} />
+              onChange={setStack} />
           </div>
           <div className="tournament-editor-levels">
             {levels.map((level, index) => {
@@ -155,7 +151,6 @@ function TournamentPresetEditor({ preset, chipName, onSave, onBack }: {
           </div>
         </div>
         <div className="tournament-editor-footer">
-          {error && <p className="form-note form-error" role="alert">{error}</p>}
           <div className="dialog-actions">
             <button className="secondary-button" type="button" disabled={saving} onClick={onBack}>戻る</button>
             <button className="primary-button" type="submit" disabled={saving}>保存</button>

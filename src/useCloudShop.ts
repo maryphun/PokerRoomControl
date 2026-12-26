@@ -35,8 +35,10 @@ export function useCloudShop(tab: string) {
       if (!response.ok) throw new Error();
       if (response.status !== 204) receive(await response.json());
       setFailed(false);
+      return true;
     } catch {
       setFailed(true);
+      return false;
     } finally {
       reading.current = false;
     }
@@ -96,7 +98,7 @@ export function useCloudShop(tab: string) {
 
   const status = { refresh, loadFailed };
   return {
-    shop, send, loadFailed,
+    shop, send, ...status,
     customers: { ...status, ledger: shop?.customers ?? null, write: async (c: CustomerCommand) => (await send(c)).customers },
     sales: { ...status, ledger: shop?.sales ?? null, write: async (c: SalesCommand) => (await send(c)).sales },
   };

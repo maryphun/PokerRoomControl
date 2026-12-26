@@ -13,6 +13,7 @@ function valid(value: unknown): value is ShopCommand {
   const c = value as Record<string, unknown>;
   switch (c.kind) {
     case 'register': return text(c.nickname, 40);
+    case 'rename': return integer(c.id) && text(c.original, 40) && text(c.nickname, 40);
     case 'chips': return integer(c.id) && integer(c.amount) && c.amount > 0 && (c.direction === 'add' || c.direction === 'remove');
     case 'visit': return integer(c.id) && typeof c.visiting === 'boolean';
     case 'record': return integer(c.categoryId) && integer(c.amount) && typeof c.taxed === 'boolean';

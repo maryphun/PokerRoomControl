@@ -2,33 +2,37 @@ import { useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import { balanceAfterChipChange, formatBalance } from './customers';
 import type { ChipDirection } from './customers';
+import { useShowError } from './Dialog';
 
 const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'delete'] as const;
 const maxDigits = String(Number.MAX_SAFE_INTEGER).length;
 
-export function ChipKeypad({ direction, balance, chipName, pending, offline, error, onCancel, onConfirm }: {
+export function ChipKeypad({ direction, balance, chipName, pending, offline, onCancel, onConfirm }: {
   direction: ChipDirection;
   balance: number;
   chipName: string;
   pending: boolean;
   offline: boolean;
-  error: string;
   onCancel: () => void;
   onConfirm: (amount: number) => void;
 }) {
   const [digits, setDigits] = useState('');
+  const showError = useShowError();
   const amount = Number(digits);
   const nextBalance = balanceAfterChipChange(balance, direction, amount);
   const adding = direction === 'add';
   const action = adding ? '追加' : '引き出し';
 
   function enterKey(key: string) {
-    setDigits((current) => {
-      if (key === 'clear') return '';
-      if (key === 'delete') return current.slice(0, -1);
-      if (key === '0' && !current) return current;
-      return current.length <= maxDigits ? current + key : current;
-    });
+    if (key === 'clear') return setDigits('');
+    if (key === 'delete') return setDigits(digits.slice(0, -1));
+    if (key === '0' && !digits) return;
+    const next = digits + key;
+    if (adding && balanceAfterChipChange(balance, direction, Number(next)) === null) {
+      showError('入力できる数量を超えています');
+      return;
+    }
+    if (next.length <= maxDigits) setDigits(next);
   }
 
   function handleKeyboard(event: KeyboardEvent<HTMLFormElement>) {
@@ -67,11 +71,6 @@ export function ChipKeypad({ direction, balance, chipName, pending, offline, err
             <dd>{formatBalance.format(nextBalance ?? balance)} {chipName}</dd>
           </div>
         </dl>
-        {(adding || error) && (
-          <p className="chip-keypad-error" role="alert">
-            {error || (adding && amount > 0 && nextBalance === null ? '入力できる数量を超えています' : '')}
-          </p>
-        )}
       </div>
 
       <div className="chip-keys" role="group" aria-label="数字キー">

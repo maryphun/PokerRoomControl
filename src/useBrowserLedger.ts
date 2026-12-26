@@ -6,12 +6,14 @@ export function useBrowserLedger<Ledger, Command>(repository: LedgerRepository<L
   const [loadFailed, setLoadFailed] = useState(false);
   const channel = useRef<BroadcastChannel | null>(null);
 
-  async function refresh() {
+  async function refresh(): Promise<boolean | undefined> {
     try {
       setLedger(await repository.read());
       setLoadFailed(false);
+      return true;
     } catch {
       setLoadFailed(true);
+      return false;
     }
   }
 

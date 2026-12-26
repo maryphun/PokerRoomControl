@@ -280,7 +280,6 @@
   background: linear-gradient(90deg, currentColor 0 32%, transparent 32% 68%, currentColor 68% 100%);
   clip-path: none;
 }
-.tournament-clock-error { margin-top: 6px; color: #f2cd77; }
 
 @media (max-width: 410px) {
   .tournament-level-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }

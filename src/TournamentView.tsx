@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import { formatBalance } from './customers';
-import { Dialog, SuccessDialog } from './Dialog';
+import { Dialog, RetryButton, SuccessDialog, useShowError } from './Dialog';
 import { TournamentPresets } from './TournamentPresets';
 import {
   endTournament, formatClock, projectTournament, remainingTime,
@@ -24,7 +24,7 @@ const actionLabels: Record<ClockStatus, string> = {
 const blindText = (level: Extract<TournamentLevel, { kind: 'blind' }>) =>
   `${formatBalance.format(level.small)} / ${formatBalance.format(level.big)}`;
 
-function TournamentClock({ status, preset, index, time, expanded, toggle, expand, cardRef, buttonRef, fallback, error }: {
+function TournamentClock({ status, preset, index, time, expanded, toggle, expand, cardRef, buttonRef, fallback }: {
   status: ClockStatus;
   preset: TournamentPreset;
   index: number;
@@ -35,7 +35,6 @@ function TournamentClock({ status, preset, index, time, expanded, toggle, expand
   cardRef?: Ref<HTMLElement>;
   buttonRef?: Ref<HTMLButtonElement>;
   fallback?: boolean;
-  error: string;
 }) {
   const level = preset.levels[index];
   const blindValue = useValueMotion<HTMLElement>(index, 'y');
@@ -59,7 +58,6 @@ function TournamentClock({ status, preset, index, time, expanded, toggle, expand
         {level.kind === 'blind' && (
           <p className="tournament-ante">アンティ <strong>{formatBalance.format(level.ante)}</strong></p>
         )}
-        {expanded && error && <p className="tournament-clock-error" role="alert">{error}</p>}
       </div>
       <footer className="tournament-clock-footer">
         {expanded && (
@@ -105,7 +103,7 @@ function TournamentStructure({ preset, current }: { preset: TournamentPreset; cu
 export function TournamentView({ chipName, data, update, cloud }: { chipName: string } & ReturnType<typeof useTournament>) {
   const [now, setNow] = useState(Date.now);
   const [sheet, setSheet] = useState<'presets' | 'end' | 'ended' | null>(null);
-  const [error, setError] = useState('');
+  const showError = useShowError();
   const [nativeFullscreen, setNativeFullscreen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const clockRef = useRef<HTMLElement>(null);
@@ -145,10 +143,11 @@ export function TournamentView({ chipName, data, update, cloud }: { chipName: st
   }, [expanded, sheet]);
 
   function selectPreset(id: number) {
-    setError(update((current, timestamp) => {
+    const failure = update((current, timestamp) => {
       if (tournamentActive(projectTournament(current.run, timestamp)) || !current.presets.some((item) => item.id === id)) return current;
       return { ...current, selectedId: id, run: null };
-    }));
+    });
+    if (failure) showError(failure);
   }
 
   async function savePreset(draft: TournamentPreset, original: TournamentPreset | null) {
@@ -179,10 +178,11 @@ export function TournamentView({ chipName, data, update, cloud }: { chipName: st
   }
 
   function toggle() {
-    setError(update((current, timestamp) => {
+    const failure = update((current, timestamp) => {
       const latestStatus = projectTournament(current.run, timestamp)?.status ?? 'ready';
       return latestStatus === status ? toggleTournament(current, timestamp) : current;
-    }));
+    });
+    if (failure) showError(failure);
   }
 
   async function changeFullscreen() {
@@ -193,7 +193,7 @@ export function TournamentView({ chipName, data, update, cloud }: { chipName: st
     }
     if (document.fullscreenElement === clockRef.current) {
       try { await document.exitFullscreen(); }
-      catch { setError('全画面を解除できませんでした'); }
+      catch { showError('全画面を解除できませんでした'); }
       return;
     }
     if (document.fullscreenEnabled && clockRef.current?.requestFullscreen) {
@@ -209,15 +209,14 @@ export function TournamentView({ chipName, data, update, cloud }: { chipName: st
 
   function confirmEnd() {
     const failure = update(endTournament);
-    setError(failure);
-    if (failure) return;
+    if (failure) return showError(failure);
     returnFocus.current = 'start';
     setSheet('ended');
   }
 
   const clock = {
     status, preset, index, time: formatClock(remainingTime(run, preset, now)),
-    toggle, expand: changeFullscreen, error,
+    toggle, expand: changeFullscreen,
   };
 
   return (
@@ -225,7 +224,6 @@ export function TournamentView({ chipName, data, update, cloud }: { chipName: st
       <div className="page-heading">
         <h1 id="page-title">トナメ</h1>
         <button className="secondary-button" type="button" disabled={active || (cloud && (!cloud.shop || cloud.loadFailed))} onClick={() => {
-          setError('');
           setSheet('presets');
         }}>プリセット</button>
       </div>
@@ -237,12 +235,11 @@ export function TournamentView({ chipName, data, update, cloud }: { chipName: st
         <p>開始{chipName} <strong>{formatBalance.format(preset.stack)}</strong></p>
       </div>
       <TournamentClock {...clock} expanded={nativeFullscreen} cardRef={clockRef} buttonRef={fullscreenButton} />
-      {!nativeFullscreen && !expanded && !sheet && error && <p className="form-note form-error" role="alert">{error}</p>}
+      {cloud?.loadFailed && <RetryButton retry={cloud.refresh} />}
       <div className="tournament-run-controls">
         <button className="primary-button" type="button" ref={startButton} onClick={toggle}>{actionLabels[status]}</button>
         {active && (
           <button className="primary-button tournament-stop" type="button" onClick={() => {
-            setError('');
             setSheet('end');
           }}>終了</button>
         )}
@@ -252,10 +249,9 @@ export function TournamentView({ chipName, data, update, cloud }: { chipName: st
         <TournamentPresets presets={data.presets} chipName={chipName} onSave={savePreset} onClose={() => setSheet(null)} />
       )}
       {sheet === 'end' && (
-        <Dialog title="トナメを終了しますか？" onClose={() => { setError(''); setSheet(null); }}>
-          {error && <p className="form-note form-error" role="alert">{error}</p>}
+        <Dialog title="トナメを終了しますか？" onClose={() => setSheet(null)}>
           <div className="dialog-actions">
-            <button className="secondary-button" type="button" data-dialog-focus onClick={() => { setError(''); setSheet(null); }}>戻る</button>
+            <button className="secondary-button" type="button" data-dialog-focus onClick={() => setSheet(null)}>戻る</button>
             <button className="primary-button tournament-stop" type="button" onClick={confirmEnd}>終了</button>
           </div>
         </Dialog>

@@ -40,6 +40,16 @@ test('shared shop ledger, conflicts, validation, and local-only clock', async ()
     assert.equal(shop.customers.customers.at(-1).balance, 1000);
     assert.equal(shop.revision, rev + 1);
   }
+  const rename = { kind: 'rename', id, original: register.nickname, nickname: '  変更後  ' };
+  const before = structuredClone(shop.customers);
+  await save(rename);
+  before.customers.at(-1).nickname = '変更後';
+  assert.deepEqual(shop.customers, before);
+  assert.deepEqual((await read()).customers, before);
+  for (const bad of [rename, { ...rename, original: '変更後', nickname: '　' },
+    { ...rename, original: '変更後', nickname: '名'.repeat(41) }, { ...rename, id: id + 1 }]) {
+    assert.equal((await post(shop.revision, bad)).status, 400);
+  }
   const remove = amount => ({ ...deposit, direction: 'remove', amount });
   for (const bad of [remove(-1), remove(0), remove(1.5), remove(1001), { ...deposit, direction: 'bad' }]) {
     assert.equal((await post(shop.revision, bad)).status, 400);

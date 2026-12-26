@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import { useShowError } from './Dialog';
 import { effects, playSound, readSound, setPreviewVolume, stopSound } from './tournamentSound';
 import type { SoundSettings } from './tournamentSound';
 
@@ -6,8 +7,9 @@ export function TournamentSoundSettings({ sound, onChange }: {
   sound: SoundSettings;
   onChange: (sound: SoundSettings) => void;
 }) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => () => stopSound('preview'), []);
+  const showError = useShowError();
+  const preview = useRef(0);
+  useEffect(() => () => { preview.current++; stopSound('preview'); }, []);
 
   return (
     <section className="sound-settings" aria-labelledby="sound-title">
@@ -18,7 +20,7 @@ export function TournamentSoundSettings({ sound, onChange }: {
             ブラインドアップ音
             <select value={sound.id} onChange={event => {
               stopSound('preview');
-              setFailed(false);
+              preview.current++;
               onChange(readSound({ ...sound, id: event.currentTarget.value }));
             }}>
               {effects.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
@@ -26,8 +28,10 @@ export function TournamentSoundSettings({ sound, onChange }: {
           </label>
           <button className="secondary-button" type="button" disabled={sound.volume === 0}
             onClick={() => {
-              setFailed(false);
-              void playSound(sound, 'preview').catch(() => setFailed(true));
+              const id = ++preview.current;
+              void playSound(sound, 'preview').catch(() => {
+                if (id === preview.current) showError('音声を再生できませんでした');
+              });
             }}>試聴</button>
         </div>
         <label className="sound-volume">
@@ -41,7 +45,6 @@ export function TournamentSoundSettings({ sound, onChange }: {
           <span aria-hidden="true">{sound.volume}%</span>
         </label>
       </div>
-      {failed && <p className="form-note form-error" role="alert">音声を再生できませんでした</p>}
     </section>
   );
 }

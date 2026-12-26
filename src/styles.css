@@ -538,6 +538,11 @@ button.record-row:active { background: var(--secondary-pressed); }
   background: #efe4b0;
 }
 .dialog-heading h2 { min-width: 0; font-size: 1.4rem; overflow-wrap: anywhere; }
+.dialog-heading:has(.edit-name) { align-items: flex-start; gap: 10px; padding-block: 6px; }
+.dialog-heading:has(.edit-name) h2 { padding-block: 7px; }
+.edit-name { flex: none; font-size: .875rem; padding-inline: 12px; background: #fff9df; }
+.edit-name:active { background: #f6d478; }
+.edit-name + .dialog-code { margin-inline-start: auto; line-height: 44px; }
 .dialog-heading h2[tabindex="-1"]:focus { outline: none; }
 .dialog-code { flex-shrink: 0; font-size: .9rem; font-variant-numeric: tabular-nums; }
 .form-field { display: grid; gap: 6px; margin-bottom: 14px; }
@@ -558,7 +563,6 @@ button.record-row:active { background: var(--secondary-pressed); }
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
-.form-error { color: #983728; }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .customer-details { display: grid; gap: 10px; margin: 0; }
 .customer-details div { display: flex; justify-content: space-between; gap: 12px; }
@@ -796,7 +800,6 @@ button.record-row:active { background: var(--secondary-pressed); }
   border-width: 1.5px 1.5px 0 0;
   rotate: 45deg;
 }
-.settings-form .form-error { margin: 10px 0 0; }
 .settings-form .dialog-actions { margin-top: 16px; }
 .sound-settings h3 { font-size: 1rem; margin: 18px 0 8px; }
 .sound-choice, .sound-volume {
@@ -871,7 +874,6 @@ button.record-row:active { background: var(--secondary-pressed); }
 .chip-amount-value[data-long="true"] { font-size: 1.05rem; }
 .chip-amount-unit { min-width: 0; font-size: .9rem; }
 .chip-keypad .chip-balance-preview { margin-top: 6px; font-size: .875rem; }
-.chip-keypad-error { min-height: 1.15rem; color: #983728; font-size: .875rem; }
 .chip-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .chip-key {
   min-height: 44px;
@@ -893,15 +895,17 @@ button.record-row:active { background: var(--secondary-pressed); }
   cursor: default;
 }
 
-.success-dialog {
+:is(.success-dialog, .error-dialog) {
   --dialog-gutter: 20px;
   width: min(calc(100% - 32px), 23rem);
   padding-bottom: 20px;
   text-align: center;
 }
-.success-dialog .dialog-heading { margin-bottom: 20px; text-align: start; }
-.success-mark { display: block; width: 40px; height: 40px; margin: 0 auto 10px; }
-.success-result {
+:is(.success-dialog, .error-dialog) .dialog-heading { margin-bottom: 20px; text-align: start; }
+.result-mark { display: block; width: 40px; height: 40px; margin: 0 auto 10px; }
+.error-dialog .result-mark { --mark-fill: #f8e4dd; color: #b33124; }
+.error-dialog .result-message { white-space: pre-line; }
+.result-message {
   margin-bottom: 22px;
   font-size: 1.0625rem;
   line-height: 1.5;
@@ -916,14 +920,14 @@ button.record-row:active { background: var(--secondary-pressed); }
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
-.success-dialog .primary-button { min-width: 112px; }
+:is(.success-dialog, .error-dialog) .primary-button { min-width: 112px; }
 @media (prefers-reduced-motion: no-preference) {
-  .success-mark path {
+  .result-mark path {
     stroke-dasharray: 1;
-    animation: confirm-check var(--motion-travel) var(--motion-ease-out);
+    animation: draw-result var(--motion-travel) var(--motion-ease-out);
   }
 }
-@keyframes confirm-check { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes draw-result { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
 .chip-confirmation-balance {
   font-size: 1.125rem;

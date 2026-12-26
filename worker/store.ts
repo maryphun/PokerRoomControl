@@ -64,12 +64,15 @@ export async function commit(db: D1Database, revision: number, id: string, comma
   const add = (sql: string, ...args: (string | number)[]) => writes.push(db.prepare(sql).bind(...args));
   switch (command.kind) {
     case 'register':
+    case 'rename':
     case 'visit':
     case 'chips': {
       shop.customers = applyCustomerCommand(shop.customers, command, now);
       if (command.kind === 'register') {
         const c = shop.customers.customers.at(-1)!;
         add('INSERT INTO customers(id,nickname,registered_at) VALUES(?,?,?)', c.id, c.nickname, now);
+      } else if (command.kind === 'rename') {
+        add('UPDATE customers SET nickname=? WHERE id=?', command.nickname.trim(), command.id);
       } else if (command.kind === 'visit') {
         const v = shop.customers.visits.at(-1)!;
         add('INSERT INTO visits(id,customer_id,visiting,recorded_at) VALUES(?,?,?,?)', v.id, v.customerId, +v.visiting, now);
