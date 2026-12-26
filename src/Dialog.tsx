@@ -8,7 +8,7 @@ export function Dialog({ title, onClose, children, handoff = false, focusTitle =
   handoff?: boolean;
   focusTitle?: boolean;
   code?: string;
-  variant?: 'record-detail-dialog' | 'visit-confirmation' | 'chip-dialog' | 'chip-confirmation'
+  variant?: 'record-detail-dialog' | 'success-dialog' | 'chip-dialog'
     | 'settings-dialog' | 'history-calendar' | 'tournament-presets-dialog' | 'tournament-editor' | 'tournament-expanded';
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -46,5 +46,27 @@ export function Dialog({ title, onClose, children, handoff = false, focusTitle =
       </header>
       {children}
     </dialog>
+  );
+}
+
+export function SuccessDialog({ title, code, onClose, children }: {
+  title: string;
+  code?: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const resultId = useId();
+  return (
+    <Dialog title={title} code={code} onClose={onClose} variant="success-dialog" handoff>
+      <svg className="success-mark" viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r="19" fill="var(--secondary-fill)" />
+        <path d="M11.5 20.5 17.5 26.5 29 14" fill="none" stroke="currentColor"
+          strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" pathLength="1" />
+      </svg>
+      <div id={resultId} className="success-result">{children}</div>
+      <button className="primary-button" type="button" data-dialog-focus aria-describedby={resultId} onClick={onClose}>
+        OK
+      </button>
+    </Dialog>
   );
 }

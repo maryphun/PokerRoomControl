@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { formatBalance } from './customers';
-import { Dialog } from './Dialog';
+import { Dialog, SuccessDialog } from './Dialog';
 import { blindLevel, tournamentLimits, validTournamentPreset } from './tournaments';
 import type { TournamentLevel, TournamentPreset } from './tournaments';
 
@@ -173,6 +173,7 @@ export function TournamentPresets({ presets, chipName, onSave, onClose }: {
   onClose: () => void;
 }) {
   const [editor, setEditor] = useState<TournamentPreset | 'new' | null>(null);
+  const [saved, setSaved] = useState(false);
   const [returnTo, setReturnTo] = useState<number | 'new' | null>(null);
 
   function open(preset: TournamentPreset | 'new') {
@@ -180,12 +181,16 @@ export function TournamentPresets({ presets, chipName, onSave, onClose }: {
     setEditor(preset);
   }
 
+  if (saved) {
+    return <SuccessDialog title="トナメ" onClose={onClose}>プリセットを保存しました</SuccessDialog>;
+  }
+
   if (editor !== null) {
     return (
       <TournamentPresetEditor preset={editor === 'new' ? null : editor} chipName={chipName}
         onBack={() => setEditor(null)} onSave={async (draft) => {
           const error = await onSave(draft, editor === 'new' ? null : editor);
-          if (!error) onClose();
+          if (!error) setSaved(true);
           return error;
         }} />
     );

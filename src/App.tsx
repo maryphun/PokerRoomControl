@@ -6,7 +6,7 @@ import { CustomerSearch } from './CustomerSearch';
 import { TabButton } from './TabButton';
 import { LedgerPane } from './LedgerPane';
 import { ReportsView } from './ReportsView';
-import { Dialog } from './Dialog';
+import { Dialog, SuccessDialog } from './Dialog';
 import { SalesCategories } from './SalesCategories';
 import { SalesView } from './SalesView';
 import { TournamentView } from './TournamentView';
@@ -64,13 +64,13 @@ type TabId = (typeof tabs)[number]['id'];
 type CustomerSheet = {
   kind: 'customer';
   id: number;
-  registered?: boolean;
-  visitResult?: 'check-in' | 'check-out';
+  result?: 'registered' | 'check-in' | 'check-out';
   chipDirection?: ChipDirection;
   chipResult?: { before: number; after: number };
   chipFocus?: ChipDirection;
 };
-type Sheet = { kind: 'register' } | { kind: 'settings'; fromCategories?: boolean } | { kind: 'sales-categories' } | CustomerSheet;
+type Sheet = { kind: 'register' } | { kind: 'settings'; fromCategories?: boolean } | { kind: 'settings-saved' }
+  | { kind: 'sales-categories' } | CustomerSheet;
 
 function loadSettings() {
   try {
@@ -123,7 +123,6 @@ export function App() {
   const font = sheet?.kind === 'settings' ? settingsDraft.font : settings.font;
   const [draftNickname, setDraftNickname] = useState('');
   const [settingsError, setSettingsError] = useState('');
-  const [settingsSaved, setSettingsSaved] = useState(false);
   const [customerSaving, setCustomerSaving] = useState(false);
   useAppUpdates(tab, customerSaving);
   const [customerError, setCustomerError] = useState('');
@@ -131,10 +130,7 @@ export function App() {
   const opener = useRef<{ button: HTMLButtonElement; customerId?: number }>(null);
   const allFilter = useRef<HTMLButtonElement>(null);
   const visitingFilter = useRef<HTMLButtonElement>(null);
-  const visitOk = useRef<HTMLButtonElement>(null);
   const duplicateHintId = useId();
-  const visitMessageId = useId();
-  const chipResultId = useId();
 
   const activeIndex = visibleTabs.findIndex((item) => item.id === tab);
   const tabContent = useValueMotion<HTMLElement>(activeIndex, 'x');
@@ -145,7 +141,6 @@ export function App() {
   const selectedCustomer = customerSheet
     ? customers.find((customer) => customer.id === customerSheet.id)
     : undefined;
-  const visitConfirmed = Boolean(customerSheet?.visitResult);
   const chipDirection = customerSheet?.chipDirection;
   const duplicateCodes = sheet?.kind === 'register' && draftNickname.trim()
     ? customers.filter((customer) => sameNickname(customer.nickname, draftNickname))
@@ -161,16 +156,11 @@ export function App() {
     (button.isConnected ? button : restoredRow ?? fallback)?.focus();
   }, [sheet, visitingOnly]);
 
-  useLayoutEffect(() => {
-    if (visitConfirmed) visitOk.current?.focus();
-  }, [visitConfirmed]);
-
   function openSheet(next: Sheet, trigger: HTMLButtonElement) {
     if (customerWritePending.current) return;
     opener.current = { button: trigger, customerId: next.kind === 'customer' ? next.id : undefined };
     setDraftNickname('');
     setSettingsError('');
-    setSettingsSaved(false);
     setCustomerError('');
     if (next.kind === 'settings') {
       settingsAtOpen.current = settings;
@@ -208,7 +198,7 @@ export function App() {
     if (!nickname) return;
     const saved = await writeCustomer({ kind: 'register', nickname });
     const registered = saved?.customers.at(-1);
-    if (registered) setSheet({ kind: 'customer', id: registered.id, registered: true });
+    if (registered) setSheet({ kind: 'customer', id: registered.id, result: 'registered' });
   }
 
   async function saveSettings(event: FormEvent<HTMLFormElement>) {
@@ -238,14 +228,13 @@ export function App() {
     }
     if (tournament.data.run?.status === 'running') prepareSound(next.sound);
     setSettings(next);
-    setSettingsSaved(true);
-    closeSheet();
+    setSheet({ kind: 'settings-saved' });
   }
 
   async function recordVisit(current: CustomerSheet, visiting: boolean) {
     const saved = await writeCustomer({ kind: 'visit', id: current.id, visiting });
     if (saved) {
-      setSheet({ ...current, visitResult: visiting ? 'check-in' : 'check-out' });
+      setSheet({ ...current, result: visiting ? 'check-in' : 'check-out' });
     }
   }
 
@@ -279,7 +268,6 @@ export function App() {
             </button>
           )}
         </div>}
-        <div role="status">{settingsSaved && <p className="page-notice">設定を保存しました</p>}</div>
 
         {tab === 'customers' ? (
           <>
@@ -456,28 +444,26 @@ export function App() {
           </form>
         </Dialog>
       )}
+      {sheet?.kind === 'settings-saved' && (
+        <SuccessDialog title="設定" onClose={closeSheet}>設定を保存しました</SuccessDialog>
+      )}
       {salesEnabled && sheet?.kind === 'sales-categories' && <SalesCategories store={salesStore} back={() => setSheet({ kind: 'settings', fromCategories: true })} />}
 
-      {customerSheet && selectedCustomer && (visitConfirmed ? (
-        <Dialog
+      {customerSheet && selectedCustomer && (customerSheet.result ? (
+        <SuccessDialog
           title={`${selectedCustomer.nickname}さん`}
-          onClose={closeSheet}
-          handoff
           code={customerCode(selectedCustomer.id)}
-          variant="visit-confirmation"
+          onClose={customerSheet.result === 'registered'
+            ? () => setSheet({ kind: 'customer', id: customerSheet.id })
+            : closeSheet}
         >
-          <dl className="customer-details">
-            <div><dt>残高</dt><dd>{formatBalance.format(selectedCustomer.balance)} {chipName}</dd></div>
-          </dl>
-          <p className="visit-confirmation-message" id={visitMessageId}>
-            {customerSheet.visitResult === 'check-in' ? '来店しました。' : '退店しました。'}
-          </p>
-          <div className="visit-confirmation-actions">
-            <button ref={visitOk} className="primary-button" type="button" aria-describedby={visitMessageId} onClick={closeSheet}>
-              OK
-            </button>
-          </div>
-        </Dialog>
+          {customerSheet.result === 'registered' ? '登録しました' : (
+            <>
+              <p>{customerSheet.result === 'check-in' ? '来店しました' : '退店しました'}</p>
+              <p className="success-detail">残高　{formatBalance.format(selectedCustomer.balance)} {chipName}</p>
+            </>
+          )}
+        </SuccessDialog>
       ) : chipDirection ? (
         <Dialog
           key="chip-keypad"
@@ -499,44 +485,26 @@ export function App() {
           />
         </Dialog>
       ) : customerSheet.chipResult ? (
-        <Dialog
-          key="chip-result"
+        <SuccessDialog
           title={`${selectedCustomer.nickname}さん`}
+          code={customerCode(selectedCustomer.id)}
           onClose={() => setSheet({ ...customerSheet, chipResult: undefined })}
-          handoff
-          variant="chip-confirmation"
         >
-          <p className="chip-confirmation-balance" id={chipResultId}>
+          <p className="chip-confirmation-balance">
             {formatBalance.format(customerSheet.chipResult.before)} →{' '}
             <strong data-direction={customerSheet.chipResult.after > customerSheet.chipResult.before ? 'add' : 'remove'}>
               {formatBalance.format(customerSheet.chipResult.after)}
             </strong>{' '}{chipName}
           </p>
-          <div className="chip-confirmation-actions">
-            <button
-              className="primary-button"
-              type="button"
-              aria-describedby={chipResultId}
-              data-dialog-focus
-              onClick={() => setSheet({ ...customerSheet, chipResult: undefined })}
-            >
-              OK
-            </button>
-          </div>
-        </Dialog>
+        </SuccessDialog>
       ) : (
         <Dialog
           title={`${selectedCustomer.nickname}さん`}
           onClose={closeSheet}
-          handoff={customerSheet.registered || !!customerSheet.chipFocus}
+          handoff={!!customerSheet.chipFocus}
           code={customerCode(selectedCustomer.id)}
           variant="record-detail-dialog"
         >
-          {customerSheet.registered && (
-            <p className="form-note registration-confirmation" tabIndex={-1} data-dialog-focus={customerSheet.chipFocus ? undefined : true}>
-              {selectedCustomer.nickname}さんを登録しました
-            </p>
-          )}
           <dl className="customer-details">
             <div><dt>残高</dt><dd>{formatBalance.format(selectedCustomer.balance)} {chipName}</dd></div>
             <div><dt>来店状況</dt><dd>{selectedCustomer.visiting ? '来店中' : '来店していません'}</dd></div>

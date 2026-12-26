@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Dialog } from './Dialog';
+import { Dialog, SuccessDialog } from './Dialog';
 import { SalesRuleError } from './sales';
 import type { SalesCommand } from './sales';
 import type { SalesStore } from './useSalesLedger';
 
-type CategoryView = { kind: 'add' } | { kind: 'retire'; id: number };
+type CategoryView = { kind: 'add' } | { kind: 'retire'; id: number } | { kind: 'saved'; message: string };
 
 export function SalesCategories({ store, back }: { store: SalesStore; back: () => void }) {
   const { ledger, loadFailed, refresh, write } = store;
@@ -36,7 +36,7 @@ export function SalesCategories({ store, back }: { store: SalesStore; back: () =
     setError('');
     try {
       await write(command);
-      setPage(null);
+      setPage({ kind: 'saved', message: command.kind === 'add-category' ? '区分を追加しました' : '区分の使用を終了しました' });
     } catch (failure) {
       setError(failure instanceof SalesRuleError ? failure.message : '売上区分を保存できませんでした');
     } finally {
@@ -48,6 +48,10 @@ export function SalesCategories({ store, back }: { store: SalesStore; back: () =
     event.preventDefault();
     if (!name.trim()) return;
     void save({ kind: 'add-category', name });
+  }
+
+  if (view?.kind === 'saved') {
+    return <SuccessDialog title="売上区分" onClose={close}>{view.message}</SuccessDialog>;
   }
 
   if (!view) {

@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, MouseEvent } from 'react';
-import { Dialog } from './Dialog';
+import { Dialog, SuccessDialog } from './Dialog';
 import { LedgerPane } from './LedgerPane';
 import { saleAmounts, saleDateLabel, saleDay, SalesRuleError, saleTime, yen } from './sales';
 import type { Sale, SalesCategory } from './sales';
@@ -77,7 +77,7 @@ export function SalesView({ store }: { store: SalesStore }) {
   const [confirmingVoid, setConfirmingVoid] = useState(false);
   const [voidError, setVoidError] = useState(false);
   const [voidPending, setVoidPending] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [result, setResult] = useState('');
   const trigger = useRef<HTMLButtonElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const dateInput = useRef<HTMLInputElement>(null);
@@ -97,7 +97,7 @@ export function SalesView({ store }: { store: SalesStore }) {
   const total = daySales.reduce((sum, sale) => sale.voidedAt ? sum : sum + BigInt(sale.amount) + BigInt(sale.tax), 0n);
   const categories = ledger?.categories.filter((category) => !category.retired) ?? [];
   const selectedSale = ledger?.sales.find((item) => item.id === saleId);
-  const dialogOpen = adding || Boolean(selectedSale);
+  const dialogOpen = adding || Boolean(selectedSale || result);
 
   useLayoutEffect(() => {
     if (dialogOpen || !trigger.current) return;
@@ -108,7 +108,6 @@ export function SalesView({ store }: { store: SalesStore }) {
 
   function openSale(sale: Sale, event: MouseEvent<HTMLButtonElement>) {
     trigger.current = event.currentTarget;
-    setNotice('');
     setSaleId(sale.id);
   }
 
@@ -128,7 +127,7 @@ export function SalesView({ store }: { store: SalesStore }) {
     setDate(recordedDay === currentDay ? null : recordedDay);
     setLastRecordedId(recordedSale?.id);
     setAdding(false);
-    setNotice('売上を保存しました');
+    setResult('売上を保存しました');
   }
 
   async function voidSale() {
@@ -139,7 +138,7 @@ export function SalesView({ store }: { store: SalesStore }) {
       await write({ kind: 'void', id: selectedSale.id });
       setSaleId(null);
       setConfirmingVoid(false);
-      setNotice('売上を取り消しました');
+      setResult('売上を取り消しました');
     } catch {
       setVoidError(true);
     } finally {
@@ -153,7 +152,6 @@ export function SalesView({ store }: { store: SalesStore }) {
         <h1 id="page-title">売上</h1>
         <button ref={addButton} className="primary-button" type="button" disabled={!categories.length || loadFailed} onClick={(event) => {
           trigger.current = event.currentTarget;
-          setNotice('');
           setAdding(true);
         }}>＋売上</button>
       </div>
@@ -198,8 +196,8 @@ export function SalesView({ store }: { store: SalesStore }) {
             </ul>
           </>
         )}
-        <p className="visually-hidden" role="status">{notice}</p>
       </LedgerPane>
+      {result && <SuccessDialog title="売上" onClose={() => setResult('')}>{result}</SuccessDialog>}
       {adding && <SaleEntry categories={categories} close={() => setAdding(false)} save={recordSale} />}
       {selectedSale && (
         <Dialog

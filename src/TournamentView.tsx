@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import { formatBalance } from './customers';
-import { Dialog } from './Dialog';
+import { Dialog, SuccessDialog } from './Dialog';
 import { TournamentPresets } from './TournamentPresets';
 import {
   endTournament, formatClock, projectTournament, remainingTime,
@@ -104,7 +104,7 @@ function TournamentStructure({ preset, current }: { preset: TournamentPreset; cu
 
 export function TournamentView({ chipName, data, update, cloud }: { chipName: string } & ReturnType<typeof useTournament>) {
   const [now, setNow] = useState(Date.now);
-  const [sheet, setSheet] = useState<'presets' | 'end' | null>(null);
+  const [sheet, setSheet] = useState<'presets' | 'end' | 'ended' | null>(null);
   const [error, setError] = useState('');
   const [nativeFullscreen, setNativeFullscreen] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -212,7 +212,7 @@ export function TournamentView({ chipName, data, update, cloud }: { chipName: st
     setError(failure);
     if (failure) return;
     returnFocus.current = 'start';
-    setSheet(null);
+    setSheet('ended');
   }
 
   const clock = {
@@ -259,6 +259,9 @@ export function TournamentView({ chipName, data, update, cloud }: { chipName: st
             <button className="primary-button tournament-stop" type="button" onClick={confirmEnd}>終了</button>
           </div>
         </Dialog>
+      )}
+      {sheet === 'ended' && (
+        <SuccessDialog title="トナメ" onClose={() => setSheet(null)}>トナメを終了しました</SuccessDialog>
       )}
       {expanded && (
         <Dialog title="トーナメント時計の拡大表示" variant="tournament-expanded" onClose={changeFullscreen} handoff>

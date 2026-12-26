@@ -399,7 +399,6 @@ button.record-row:active { background: var(--secondary-pressed); }
   white-space: nowrap;
 }
 
-.page-notice { margin-top: 8px; font-size: .9rem; }
 
 .ledger-scroll-track { display: none; }
 @media (pointer: fine) {
@@ -555,22 +554,6 @@ button.record-row:active { background: var(--secondary-pressed); }
 }
 .form-field select:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .form-note { margin-bottom: 12px; font-size: .9rem; overflow-wrap: anywhere; }
-.registration-confirmation {
-  position: relative;
-  isolation: isolate;
-  padding: 8px 10px;
-  border-radius: 6px;
-}
-.registration-confirmation::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: var(--sage);
-  transform-origin: left;
-  animation: draw-mark var(--motion-travel) var(--motion-ease-out);
-}
 @keyframes draw-mark {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
@@ -910,24 +893,41 @@ button.record-row:active { background: var(--secondary-pressed); }
   cursor: default;
 }
 
-.visit-confirmation {
-  --dialog-gutter: 18px;
-  padding-bottom: 16px;
-  font-size: .9rem;
-}
-.visit-confirmation .dialog-heading { margin-bottom: 26px; }
-.visit-confirmation-message {
-  margin-top: 28px;
+.success-dialog {
+  --dialog-gutter: 20px;
+  width: min(calc(100% - 32px), 23rem);
+  padding-bottom: 20px;
   text-align: center;
-  animation: confirm-visit var(--motion-feedback) ease-out;
 }
-.visit-confirmation-actions { margin-top: 46px; text-align: center; }
-.visit-confirmation-actions .primary-button { min-width: 72px; }
+.success-dialog .dialog-heading { margin-bottom: 20px; text-align: start; }
+.success-mark { display: block; width: 40px; height: 40px; margin: 0 auto 10px; }
+.success-result {
+  margin-bottom: 22px;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  font-weight: 600;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.success-detail {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: .9375rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.success-dialog .primary-button { min-width: 112px; }
+@media (prefers-reduced-motion: no-preference) {
+  .success-mark path {
+    stroke-dasharray: 1;
+    animation: confirm-check var(--motion-travel) var(--motion-ease-out);
+  }
+}
+@keyframes confirm-check { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
 .chip-confirmation-balance {
-  margin: 28px 0 24px;
-  text-align: center;
   font-size: 1.125rem;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -952,13 +952,6 @@ button.record-row:active { background: var(--secondary-pressed); }
   .chip-confirmation-balance strong::after {
     animation: draw-mark var(--motion-travel) var(--motion-ease-out);
   }
-}
-.chip-confirmation-actions { text-align: center; }
-.chip-confirmation-actions .primary-button { min-width: 72px; }
-
-@keyframes confirm-visit {
-  from { opacity: .72; }
-  to { opacity: 1; }
 }
 
 @media (min-width: 480px) and (max-height: 520px) {
@@ -1024,13 +1017,13 @@ button.record-row:active { background: var(--secondary-pressed); }
   .app[data-ledger-view="customers"] .main {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto auto auto auto minmax(90px, 1fr);
+    grid-template-rows: auto auto auto minmax(90px, 1fr);
     column-gap: 8px;
   }
   .app[data-ledger-view="customers"] .main > :not(.search, .filters) { grid-column: 1 / -1; }
   .app[data-ledger-view="customers"] .main > :is(.search, .filters) { margin-top: 6px; }
   .app[data-ledger-view] .ledger-pane { margin-block: 8px 6px; }
-  .app[data-ledger-view="customers"] .ledger-pane { grid-row: 5; }
+  .app[data-ledger-view="customers"] .ledger-pane { grid-row: 4; }
   .sales-summary { margin-top: 6px; }
   .report-month { margin-top: 6px; }
   .app[data-ledger-view] .bottom-nav { padding-block: 4px max(6px, env(safe-area-inset-bottom, 0px)); }
@@ -1039,7 +1032,5 @@ button.record-row:active { background: var(--secondary-pressed); }
 @media (prefers-reduced-motion: reduce) {
   .nav-highlight, .filter-highlight::before { transition: none; }
   .dialog[open]:not([data-handoff]),
-  .dialog[open]:not([data-handoff])::backdrop,
-  .registration-confirmation::before,
-  .visit-confirmation-message { animation: none; }
+  .dialog[open]:not([data-handoff])::backdrop { animation: none; }
 }
